@@ -1,0 +1,100 @@
+from decimal import Decimal
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+from .models import Category, Product
+
+class CatalogAPITests(APITestCase):
+    def setUp(self):
+        self.category1 = Category.objects.create(name='Keyboards & Input', slug='keyboards-input')
+        self.category2 = Category.objects.create(name='Audio', slug='audio')
+
+        self.in_stock_product = Product.objects.create(
+            category=self.category1,
+            name='Mechanical Keyboard Pro',
+            slug='mechanical-keyboard-pro',
+            description='Hot-swappable tactile switch keyboard',
+            price=Decimal('149.00'),
+            stock=15,
+            image='products/test1.jpg',
+            is_active=True
+        )
+
+        self.out_of_stock_product = Product.objects.create(
+            category=self.category1,
+            name='Ergonomic Mouse',
+            slug='ergonomic-mouse',
+            description='Wireless high precision mouse',
+            price=Decimal('79.00'),
+            stock=0,
+            image='products/test2.jpg',
+            is_active=True
+        )
+
+        self.inactive_product = Product.objects.create(
+            category=self.category2,
+            name='Old Headphones',
+            slug='old-headphones',
+            description='Decommissioned model',
+            price=Decimal('49.00'),
+            stock=5,
+            image='products/test3.jpg',
+            is_active=False
+        )
+
+    def test_list_categories(self):
+        url = reverse('category_list')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+
+    def test_list_products_excludes_inactive(self):
+        url = reverse('product-list')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        slugs = [p['slug'] for p in response.data['results']]
+        self.assertIn('mechanical-keyboard-pro', slugs)
+        self.assertIn('ergonomic-mouse', slugs)
+        self.assertNotIn('old-headphones', slugs)
+
+    def test_product_detail_by_slug(self):
+        url = reverse('product-detail', kwargs={'slug': 'mechanical-keyboard-pro'})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['name'], 'Mechanical Keyboard Pro')
+        self.assertTrue(response.data['in_stock'])
+
+    def test_filter_by_category_slug(self):
+        url = reverse('product-list') + '?category=audio'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data['results']), 0)  # active product in audio was inactive
+
+    def test_filter_by_in_stock(self):
+        url = reverse('product-list') + '?in_stock=true'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        slugs = [p['slug'] for p in response.data['results']]
+        self.assertIn('mechanical-keyboard-pro', slugs)
+        self.assertNotIn('ergonomic-mouse', slugs)
+
+    def test_case_insensitive_search(self):
+        url = reverse('product-list') + '?search=mechanical'
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data['results']), 1)
+        self.assertEqual(response.data['results'][0]['slug'], 'mechanical-keyboard-pro')
+
+    def test_public_mutation_forbidden(self):
+        url = reverse('product-list')
+        response = self.client.post(url, {
+            'name': 'Hacker Product',
+            'price': '9.99'
+        })
+        # Should return 405 Method Not Allowed or 401/403
+        self.assertIn(response.status_code, [status.HTTP_405_METHOD_NOT_ALLOWED, status.HTTP_401_UNAUTHORIZED])
+
+    def test_health_endpoint(self):
+        response = self.client.get(reverse('api_health'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['status'], 'ok') if hasattr(response, 'data') else self.assertEqual(response.json()['status'], 'ok')
