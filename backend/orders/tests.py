@@ -1,0 +1,351 @@
+import hashlib
+import hmac
+import json
+import time
+import uuid
+from decimal import Decimal
+from unittest.mock import patch, MagicMock
+from django.test import override_settings
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+from rest_framework import status
+from rest_framework.test import APITestCase
+from catalog.models import Category, Product
+from cart.models import Cart, CartItem
+from .models import Order, OrderItem, ProcessedStripeEvent
+from .services import fulfill_paid_order
+
+User = get_user_model()
+
+
+def generate_stripe_signature(payload_bytes, secret):
+    timestamp = int(time.time())
+    signed_payload = f"{timestamp}.{payload_bytes.decode('utf-8')}".encode('utf-8')
+    sig = hmac.new(secret.encode('utf-8'), signed_payload, hashlib.sha256).hexdigest()
+    return f"t={timestamp},v1={sig}"
+
+
+class OrdersCheckoutAndStripeTests(APITestCase):
+    def setUp(self):
+        self.user1 = User.objects.create_user(username='customer1', email='c1@example.com', password='Password123!')
+        self.user2 = User.objects.create_user(username='customer2', email='c2@example.com', password='Password123!')
+
+        self.category = Category.objects.create(name='Power & Charging', slug='power-charging')
+
+        self.product = Product.objects.create(
+            category=self.category,
+            name='GaN Fast Charger',
+            slug='gan-fast-charger',
+            description='65W fast charger',
+            price=Decimal('45.00'),
+            stock=10,
+            image='products/charger.jpg',
+            is_active=True
+        )
+
+        self.checkout_url = reverse('order_checkout')
+        self.verify_url = reverse('verify_session')
+        self.orders_list_url = reverse('order_list')
+        self.webhook_url = reverse('stripe_webhook')
+
+        self.shipping_payload = {
+            'full_name': 'Jane Doe',
+            'address': '123 Tech Boulevard',
+            'city': 'San Jose',
+            'postal_code': '95110',
+            'phone': '+1 (555) 012-3456',
+        }
+
+    def test_checkout_empty_cart_fails(self):
+        self.client.force_authenticate(user=self.user1)
+        response = self.client.post(self.checkout_url, self.shipping_payload)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('cart is empty', response.data['detail'].lower())
+
+    @patch('orders.views.stripe.checkout.Session.create')
+    def test_server_side_price_enforcement(self, mock_session_create):
+        """
+        Verify that client-supplied prices are strictly ignored;
+        the server computes line amounts and total sums exclusively from PostgreSQL.
+        """
+        mock_session = MagicMock()
+        mock_session.id = 'cs_test_server_price_123'
+        mock_session.url = 'https://checkout.stripe.com/pay/cs_test_server_price_123'
+        mock_session_create.return_value = mock_session
+
+        self.client.force_authenticate(user=self.user1)
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=2)
+
+        tampered_payload = self.shipping_payload.copy()
+        tampered_payload['price'] = '1.00'
+        tampered_payload['total_amount'] = '2.00'
+
+        response = self.client.post(self.checkout_url, tampered_payload)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        order = Order.objects.get(id=response.data['order_id'])
+        self.assertEqual(order.total_amount, Decimal('90.00'))
+        self.assertEqual(order.payment_status, Order.STATUS_PENDING)
+        self.assertEqual(order.stripe_checkout_session_id, 'cs_test_server_price_123')
+
+    @patch('orders.views.stripe.checkout.Session.create', side_effect=Exception("Stripe unavailable"))
+    def test_checkout_fails_closed_in_production_when_stripe_errors(self, mock_session_create):
+        """
+        When DEBUG=False (production), if Stripe fails, checkout MUST NOT silently
+        issue a mock session or succeed; it must roll back and return 502.
+        """
+        self.client.force_authenticate(user=self.user1)
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=1)
+
+        response = self.client.post(self.checkout_url, self.shipping_payload)
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_fulfill_paid_order_and_idempotency(self):
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=3)
+
+        initial_stock = self.product.stock
+        mock_session_id = f"cs_test_idempotent_{uuid.uuid4().hex}"
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('135.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id=mock_session_id,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=3
+        )
+
+        fulfilled_order = fulfill_paid_order(mock_session_id, 'pi_test_123', amount_total=13500, currency='usd')
+        self.assertEqual(fulfilled_order.payment_status, Order.STATUS_PAID)
+
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, initial_stock - 3)
+        self.assertFalse(CartItem.objects.filter(cart=cart).exists())
+
+        duplicate_fulfillment = fulfill_paid_order(mock_session_id, 'pi_test_123', amount_total=13500, currency='usd')
+        self.assertEqual(duplicate_fulfillment.payment_status, Order.STATUS_PAID)
+
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 7)
+
+    def test_fulfill_paid_order_rejects_amount_mismatch(self):
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('90.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_mismatch_1',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=2
+        )
+
+        with self.assertRaises(ValueError):
+            fulfill_paid_order('cs_mismatch_1', 'pi_bad', amount_total=100, currency='usd')
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_PENDING)
+        self.assertEqual(self.product.stock, 10)
+
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_webhook_cryptographic_signature_and_duplicate_idempotency(self):
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=2)
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('90.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_webhook_valid_1',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=2
+        )
+
+        event_payload = {
+            'id': 'evt_test_webhook_001',
+            'type': 'checkout.session.completed',
+            'data': {
+                'object': {
+                    'id': 'cs_webhook_valid_1',
+                    'payment_intent': 'pi_webhook_001',
+                    'payment_status': 'paid',
+                    'amount_total': 9000,
+                    'currency': 'usd',
+                }
+            }
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+
+        # 1. Invalid signature must be rejected
+        bad_resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE='t=12345,v1=deadbeef'
+        )
+        self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. Valid signed event succeeds and decrements stock once
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+        ok_resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_resp.data['status'], 'success')
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_PAID)
+        self.assertEqual(self.product.stock, 8)
+        self.assertTrue(ProcessedStripeEvent.objects.filter(event_id='evt_test_webhook_001').exists())
+
+        # 3. Duplicate event delivery returns 200 duplicate_ignored and does NOT double-decrement stock
+        dup_resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header
+        )
+        self.assertEqual(dup_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(dup_resp.data['status'], 'duplicate_ignored')
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 8)
+
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_webhook_session_expired_marks_failed_without_stock_loss(self):
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_expired_001',
+        )
+        event_payload = {
+            'id': 'evt_expired_001',
+            'type': 'checkout.session.expired',
+            'data': {
+                'object': {'id': 'cs_expired_001'}
+            }
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+
+        resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_FAILED)
+        self.assertEqual(self.product.stock, 10)
+
+    @patch('orders.views.stripe.checkout.Session.retrieve')
+    def test_verify_session_endpoint_fulfills_order(self, mock_retrieve):
+        mock_session = MagicMock()
+        mock_session.payment_status = 'paid'
+        mock_session.payment_intent = 'pi_verify_123'
+        mock_session.amount_total = 4500
+        mock_session.currency = 'usd'
+        mock_retrieve.return_value = mock_session
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_verify_123',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=1
+        )
+
+        self.client.force_authenticate(user=self.user1)
+        resp = self.client.post(self.verify_url, {'session_id': 'cs_verify_123'})
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data['order']['payment_status'], Order.STATUS_PAID)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 9)
+
+    def test_cancel_pending_order_marks_failed_without_reducing_stock(self):
+        initial_stock = self.product.stock
+        order = Order.objects.create(
+            user=self.user1,
+            full_name='Test',
+            address='123 Road',
+            city='City',
+            postal_code='12345',
+            phone='123456789',
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_cancel_test'
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=2
+        )
+
+        self.client.force_authenticate(user=self.user1)
+        cancel_url = reverse('order_cancel', kwargs={'pk': str(order.id)})
+        response = self.client.post(cancel_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_FAILED)
+
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, initial_stock)
+
+    def test_cross_user_order_idor_isolation(self):
+        order = Order.objects.create(
+            user=self.user1,
+            full_name='Customer 1',
+            address='Private Address 1',
+            city='Secret City',
+            postal_code='99999',
+            phone='111222333',
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+        )
+
+        self.client.force_authenticate(user=self.user2)
+        detail_url = reverse('order_detail', kwargs={'pk': str(order.id)})
+        response = self.client.get(detail_url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        list_response = self.client.get(self.orders_list_url)
+        order_ids = [o['id'] for o in list_response.data.get('results', list_response.data)]
+        self.assertNotIn(str(order.id), order_ids)
