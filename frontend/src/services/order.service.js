@@ -1,0 +1,28 @@
+import api from './api';
+
+export const orderService = {
+  async checkout(shippingData) {
+    const response = await api.post('/orders/checkout/', shippingData);
+    return response.data;
+  },
+
+  async verifySession(sessionId) {
+    const response = await api.post('/orders/verify-session/', { session_id: sessionId });
+    return response.data;
+  },
+
+  async cancelOrder(orderId) {
+    const response = await api.post(`/orders/${orderId}/cancel/`);
+    return response.data;
+  },
+
+  async getOrders() {
+    const response = await api.get('/orders/');
+    return response.data;
+  },
+
+  async getOrder(orderId) {
+    const response = await api.get(`/orders/${orderId}/`);
+    return response.data;
+  },
+};
