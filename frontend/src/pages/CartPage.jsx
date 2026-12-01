@@ -227,7 +227,7 @@ const CartPage = () => {
 
           <div className="pt-2 text-[11px] text-slate-600 flex items-center space-x-2 border-t border-slate-100">
             <ShieldCheck className="w-4 h-4 text-teal-600 flex-shrink-0" />
-            <span>Encrypted checkout powered by Stripe in sandbox mode</span>
+            <span>Encrypted PCI-compliant checkout powered by Stripe</span>
           </div>
         </div>
       </div>

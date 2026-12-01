@@ -39,18 +39,6 @@ const LoginPage = () => {
     }
   };
 
-  const handleFillDemoCustomer = () => {
-    setUsername('customer');
-    setPassword('CustomerPass123!');
-    setError(null);
-  };
-
-  const handleFillDemoAdmin = () => {
-    setUsername('admin');
-    setPassword('AdminPass123!');
-    setError(null);
-  };
-
   return (
     <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
@@ -72,12 +60,13 @@ const LoginPage = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 mb-1">
                 Username
               </label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="login-username"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -90,12 +79,13 @@ const LoginPage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700 mb-1">
                 Password
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -116,33 +106,10 @@ const LoginPage = () => {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          {/* Seeded Credentials Helper Bar */}
-          <div className="pt-3 border-t border-slate-100 text-[11px] space-y-2">
-            <span className="text-slate-600 font-semibold block uppercase tracking-wider">
-              Test Accounts (Auto-Seeded):
-            </span>
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={handleFillDemoCustomer}
-                className="flex-1 py-1 px-2 border border-slate-200 rounded text-slate-700 hover:bg-slate-50 font-mono text-[10px]"
-              >
-                Fill Customer
-              </button>
-              <button
-                type="button"
-                onClick={handleFillDemoAdmin}
-                className="flex-1 py-1 px-2 border border-slate-200 rounded text-slate-700 hover:bg-slate-50 font-mono text-[10px]"
-              >
-                Fill Staff Admin
-              </button>
-            </div>
-          </div>
         </div>
 
         <div className="text-center text-xs text-slate-600">
-          Don't have an account yet?{' '}
+          Don&apos;t have an account yet?{' '}
           <Link to="/register" className="font-semibold text-slate-900 hover:underline">
             Create an Account
           </Link>

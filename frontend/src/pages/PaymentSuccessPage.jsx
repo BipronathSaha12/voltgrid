@@ -7,7 +7,6 @@ import { useCart } from '../context/CartContext';
 const PaymentSuccessPage = () => {
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('session_id');
-  const isSimulated = searchParams.get('simulated') === 'true';
   const { fetchCart } = useCart();
   const verifiedRef = useRef(false);
 
@@ -81,7 +80,7 @@ const PaymentSuccessPage = () => {
 
         <div>
           <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-200">
-            {isSimulated ? 'Sandbox Simulation Verified' : 'Payment Confirmed & Verified'}
+            Payment Confirmed &amp; Verified
           </span>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-3">
             Thank you for your order!

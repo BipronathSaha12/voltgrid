@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Shield, Lock, CreditCard, ArrowLeft, ArrowRight, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Lock, ArrowLeft, ArrowRight, AlertCircle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/order.service';
@@ -86,7 +86,7 @@ const CheckoutPage = () => {
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Checkout &amp; Dispatch</h1>
-          <p className="text-xs text-slate-600 font-mono mt-0.5">Secure Transaction Protocol // Stripe Checkout</p>
+          <p className="text-xs text-slate-600 font-mono mt-0.5">Delivery Details &amp; Encrypted Payment</p>
         </div>
         <Link to="/cart" className="inline-flex items-center text-xs font-semibold text-slate-600 hover:text-slate-900">
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
@@ -114,10 +114,11 @@ const CheckoutPage = () => {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="full_name" className="block text-xs font-semibold text-slate-700 mb-1">
                   Full Name / Consignee
                 </label>
                 <input
+                  id="full_name"
                   type="text"
                   name="full_name"
                   value={formData.full_name}
@@ -131,10 +132,11 @@ const CheckoutPage = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="address" className="block text-xs font-semibold text-slate-700 mb-1">
                   Street Address
                 </label>
                 <input
+                  id="address"
                   type="text"
                   name="address"
                   value={formData.address}
@@ -149,10 +151,11 @@ const CheckoutPage = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="city" className="block text-xs font-semibold text-slate-700 mb-1">
                     City / Municipality
                   </label>
                   <input
+                    id="city"
                     type="text"
                     name="city"
                     value={formData.city}
@@ -166,10 +169,11 @@ const CheckoutPage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="postal_code" className="block text-xs font-semibold text-slate-700 mb-1">
                     Postal / ZIP Code
                   </label>
                   <input
+                    id="postal_code"
                     type="text"
                     name="postal_code"
                     value={formData.postal_code}
@@ -184,10 +188,11 @@ const CheckoutPage = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label htmlFor="phone" className="block text-xs font-semibold text-slate-700 mb-1">
                   Contact Phone Number
                 </label>
                 <input
+                  id="phone"
                   type="tel"
                   name="phone"
                   value={formData.phone}
@@ -202,19 +207,15 @@ const CheckoutPage = () => {
             </div>
           </div>
 
-          {/* Sandbox Callout */}
-          <div className="bg-slate-100 border border-slate-200 rounded-xl p-5 space-y-3">
-            <div className="flex items-center space-x-2 text-slate-900 font-semibold text-xs">
-              <CreditCard className="w-4 h-4 text-teal-700" />
-              <span>Stripe Sandbox Test Instructions</span>
+          {/* Hosted Stripe Checkout Assurance */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-2.5 shadow-sm">
+            <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4 text-teal-700 flex-shrink-0" />
+              <span>2. Hosted Encrypted Payment via Stripe</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              VoltGrid operates on Stripe Checkout in Test Mode. You will be redirected to the secure Stripe-hosted payment screen. Use the official test card credentials below:
+              You will be redirected to Stripe&apos;s PCI-DSS Level 1 hosted checkout page to authorize payment securely. VoltGrid never collects, handles, or stores your payment card or account details.
             </p>
-            <div className="bg-white border border-slate-200 rounded-lg p-3 font-mono text-[11px] text-slate-800 space-y-1">
-              <div><strong>Card Number:</strong> 4242 4242 4242 4242</div>
-              <div><strong>Expiry:</strong> Any future date (e.g. 12/30) &bull; <strong>CVC:</strong> 123 &bull; <strong>ZIP:</strong> 90210</div>
-            </div>
           </div>
 
           <button

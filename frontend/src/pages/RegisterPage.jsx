@@ -90,12 +90,13 @@ const RegisterPage = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="reg-username" className="block text-xs font-semibold text-slate-700 mb-1">
                 Username
               </label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="reg-username"
                   type="text"
                   name="username"
                   value={formData.username}
@@ -112,12 +113,13 @@ const RegisterPage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="reg-email" className="block text-xs font-semibold text-slate-700 mb-1">
                 Email Address
               </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="reg-email"
                   type="email"
                   name="email"
                   value={formData.email}
@@ -134,12 +136,13 @@ const RegisterPage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="reg-password" className="block text-xs font-semibold text-slate-700 mb-1">
                 Password
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="reg-password"
                   type="password"
                   name="password"
                   value={formData.password}
@@ -156,12 +159,13 @@ const RegisterPage = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="reg-password-confirm" className="block text-xs font-semibold text-slate-700 mb-1">
                 Confirm Password
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
+                  id="reg-password-confirm"
                   type="password"
                   name="password_confirm"
                   value={formData.password_confirm}
