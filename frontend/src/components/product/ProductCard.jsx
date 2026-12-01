@@ -68,7 +68,7 @@ const ProductCard = ({ product }) => {
       <div className="p-4 flex-grow flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="text-[11px] font-medium tracking-wider uppercase text-slate-500">
+            <span className="text-[11px] font-medium tracking-wider uppercase text-slate-600">
               {product.category?.name || 'Electronics'}
             </span>
             <StockBadge stock={product.stock} />
@@ -79,14 +79,14 @@ const ProductCard = ({ product }) => {
               {product.name}
             </h3>
           </Link>
-          <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+          <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
             {product.description}
           </p>
         </div>
 
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
           <div className="flex flex-col">
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">Price</span>
+            <span className="text-[10px] uppercase tracking-wider text-slate-600 font-medium">Price</span>
             <span className="text-base font-bold text-slate-900">
               ${parseFloat(product.price).toFixed(2)}
             </span>
@@ -95,7 +95,7 @@ const ProductCard = ({ product }) => {
           {isOutOfStock ? (
             <button
               disabled
-              className="px-3 py-1.5 bg-slate-100 text-slate-400 rounded text-xs font-semibold cursor-not-allowed border border-slate-200"
+              className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded text-xs font-semibold cursor-not-allowed border border-slate-200"
             >
               Unavailable
             </button>

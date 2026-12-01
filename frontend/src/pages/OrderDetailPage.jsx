@@ -28,7 +28,7 @@ const OrderDetailPage = () => {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <p className="text-xs text-slate-500 font-mono">Retrieving order invoice snapshot...</p>
+        <p className="text-xs text-slate-600 font-mono">Retrieving order invoice snapshot...</p>
       </div>
     );
   }
@@ -37,7 +37,7 @@ const OrderDetailPage = () => {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <p className="text-base font-bold text-slate-900">Order Not Found</p>
-        <p className="text-xs text-slate-500">{error || 'Unable to retrieve order details.'}</p>
+        <p className="text-xs text-slate-600">{error || 'Unable to retrieve order details.'}</p>
         <Link
           to="/orders"
           className="inline-flex items-center px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold"
@@ -79,20 +79,21 @@ const OrderDetailPage = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <Link to="/orders" className="inline-flex items-center space-x-1 text-xs text-slate-500 hover:text-slate-900 mb-1">
+          <Link to="/orders" className="inline-flex items-center space-x-1 text-xs text-slate-600 hover:text-slate-900 mb-1">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to All Orders</span>
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Order Invoice Snapshot
           </h1>
-          <p className="text-xs font-mono text-slate-500 mt-0.5">UUID: {order.id}</p>
+          <p className="text-xs font-mono text-slate-600 mt-0.5">UUID: {order.id}</p>
         </div>
 
         <div className="flex items-center space-x-3">
           {getStatusBadge(order.payment_status)}
           <button
             onClick={() => window.print()}
+            aria-label="Print order invoice"
             className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold inline-flex items-center space-x-1"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -106,19 +107,19 @@ const OrderDetailPage = () => {
         {/* Metadata Grid */}
         <div className="p-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs bg-slate-50/60 font-mono">
           <div>
-            <span className="text-slate-400 uppercase tracking-wider block mb-1">Date Created</span>
+            <span className="text-slate-600 uppercase tracking-wider block mb-1">Date Created</span>
             <span className="text-slate-900 font-semibold">
               {new Date(order.created_at).toLocaleString('en-US')}
             </span>
           </div>
           <div>
-            <span className="text-slate-400 uppercase tracking-wider block mb-1">Stripe Session ID</span>
+            <span className="text-slate-600 uppercase tracking-wider block mb-1">Stripe Session ID</span>
             <span className="text-slate-900 font-semibold truncate block">
               {order.stripe_checkout_session_id || 'N/A'}
             </span>
           </div>
           <div>
-            <span className="text-slate-400 uppercase tracking-wider block mb-1">Account Holder</span>
+            <span className="text-slate-600 uppercase tracking-wider block mb-1">Account Holder</span>
             <span className="text-slate-900 font-semibold">
               {order.user?.username} ({order.user?.email})
             </span>
@@ -139,7 +140,7 @@ const OrderDetailPage = () => {
               </p>
             </div>
             <div>
-              <p className="text-slate-500">Contact Telephone:</p>
+              <p className="text-slate-600">Contact Telephone:</p>
               <p className="font-mono text-slate-900 font-semibold">{order.phone}</p>
             </div>
           </div>
@@ -153,7 +154,7 @@ const OrderDetailPage = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-mono text-[11px] uppercase">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-mono text-[11px] uppercase">
                 <tr>
                   <th className="py-2.5 px-3">Item Name</th>
                   <th className="py-2.5 px-3 text-center">Quantity</th>
@@ -206,7 +207,7 @@ const OrderDetailPage = () => {
         </div>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-slate-400 pt-2 font-mono">
+      <div className="flex items-center justify-between text-xs text-slate-600 pt-2 font-mono">
         <div className="flex items-center space-x-2">
           <ShieldCheck className="w-4 h-4 text-teal-600" />
           <span>Immutable Ledger Record Generated by VoltGrid Backend</span>

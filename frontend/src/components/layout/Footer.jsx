@@ -29,15 +29,15 @@ const Footer = () => {
                 <span className="font-bold text-sm tracking-tight text-slate-900 uppercase">
                   Volt<span className="text-teal-700">Grid</span>
                 </span>
-                <span className="text-[9px] tracking-widest text-slate-400 uppercase -mt-1 font-mono">
+                <span className="text-[9px] tracking-widest text-slate-600 uppercase -mt-1 font-mono">
                   Hardware Systems
                 </span>
               </div>
             </Link>
-            <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
+            <p className="text-xs text-slate-600 leading-relaxed max-w-sm">
               Precision electronics, audio equipment, power hardware, and desk essentials built for everyday reliability.
             </p>
-            <p className="text-xs text-slate-400 font-mono">
+            <p className="text-xs text-slate-600 font-mono">
               Customer Support: support@voltgrid.store
             </p>
           </div>
@@ -47,13 +47,13 @@ const Footer = () => {
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
               Categories
             </h3>
-            <ul className="space-y-2 text-xs text-slate-500">
+            <ul className="space-y-2 text-xs text-slate-600">
               {CATEGORY_LINKS.map((cat) => (
                 <li key={cat.slug}>
                   <Link
                     to={`/?category=${cat.slug}`}
                     onClick={scrollToTop}
-                    className="hover:text-slate-900 transition-colors"
+                    className="hover:text-slate-900 hover:underline transition-colors"
                   >
                     {cat.label}
                   </Link>
@@ -67,32 +67,32 @@ const Footer = () => {
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
               Storefront &amp; Account
             </h3>
-            <ul className="space-y-2 text-xs text-slate-500">
+            <ul className="space-y-2 text-xs text-slate-600">
               <li>
-                <Link to="/" className="hover:text-slate-900 transition-colors">
+                <Link to="/" onClick={scrollToTop} className="hover:text-slate-900 hover:underline transition-colors">
                   All Products
                 </Link>
               </li>
               <li>
-                <Link to="/cart" className="hover:text-slate-900 transition-colors">
+                <Link to="/cart" className="hover:text-slate-900 hover:underline transition-colors">
                   Shopping Cart
                 </Link>
               </li>
               {isAuthenticated ? (
                 <li>
-                  <Link to="/orders" className="hover:text-slate-900 transition-colors">
+                  <Link to="/orders" className="hover:text-slate-900 hover:underline transition-colors">
                     Order History
                   </Link>
                 </li>
               ) : (
                 <>
                   <li>
-                    <Link to="/login" className="hover:text-slate-900 transition-colors">
+                    <Link to="/login" className="hover:text-slate-900 hover:underline transition-colors">
                       Sign In
                     </Link>
                   </li>
                   <li>
-                    <Link to="/register" className="hover:text-slate-900 transition-colors">
+                    <Link to="/register" className="hover:text-slate-900 hover:underline transition-colors">
                       Create Account
                     </Link>
                   </li>
@@ -102,11 +102,11 @@ const Footer = () => {
           </div>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+        <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <span>&copy; {new Date().getFullYear()} VoltGrid Systems Inc. All rights reserved.</span>
           <div className="flex items-center space-x-4 text-[11px]">
             <span>USD Currency</span>
-            <span>&bull;</span>
+            <span aria-hidden="true">&bull;</span>
             <span>2-Year Hardware Warranty</span>
           </div>
         </div>

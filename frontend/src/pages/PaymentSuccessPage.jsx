@@ -47,7 +47,7 @@ const PaymentSuccessPage = () => {
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
         <div className="w-10 h-10 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
         <h2 className="text-base font-bold text-slate-900">Verifying Payment Confirmation...</h2>
-        <p className="text-xs text-slate-500 font-mono">Querying Stripe API and reserving inventory units</p>
+        <p className="text-xs text-slate-600 font-mono">Querying Stripe API and reserving inventory units</p>
       </div>
     );
   }
@@ -86,7 +86,7 @@ const PaymentSuccessPage = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-3">
             Thank you for your order!
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Your transaction has been fulfilled and assigned for warehouse fulfillment.
           </p>
         </div>
@@ -95,19 +95,19 @@ const PaymentSuccessPage = () => {
         {order && (
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-5 text-left text-xs space-y-3 font-mono">
             <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Order Reference ID:</span>
+              <span className="text-slate-600">Order Reference ID:</span>
               <span className="font-bold text-slate-900">{order.id}</span>
             </div>
             <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Total Settled:</span>
+              <span className="text-slate-600">Total Settled:</span>
               <span className="font-bold text-slate-900">${parseFloat(order.total_amount).toFixed(2)} USD</span>
             </div>
             <div className="flex justify-between border-b border-slate-200 pb-2">
-              <span className="text-slate-500">Payment Status:</span>
+              <span className="text-slate-600">Payment Status:</span>
               <span className="font-bold text-teal-700 uppercase">{order.payment_status}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Delivery Recipient:</span>
+              <span className="text-slate-600">Delivery Recipient:</span>
               <span className="text-slate-900">{order.full_name} ({order.city})</span>
             </div>
           </div>
@@ -132,7 +132,7 @@ const PaymentSuccessPage = () => {
           </Link>
         </div>
 
-        <div className="pt-4 border-t border-slate-100 flex items-center justify-center space-x-2 text-[11px] text-slate-400">
+        <div className="pt-4 border-t border-slate-100 flex items-center justify-center space-x-2 text-[11px] text-slate-600">
           <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
           <span>Payment verified and inventory reserved for dispatch</span>
         </div>

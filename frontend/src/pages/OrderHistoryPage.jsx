@@ -57,7 +57,7 @@ const OrderHistoryPage = () => {
     return (
       <div className="max-w-7xl mx-auto px-4 py-16 text-center space-y-4">
         <div className="w-8 h-8 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <p className="text-xs text-slate-500 font-mono">Retrieving customer order records...</p>
+        <p className="text-xs text-slate-600 font-mono">Retrieving customer order records...</p>
       </div>
     );
   }
@@ -66,7 +66,7 @@ const OrderHistoryPage = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="border-b border-slate-200 pb-4">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Order History</h1>
-        <p className="text-xs text-slate-500 font-mono mt-0.5">
+        <p className="text-xs text-slate-600 font-mono mt-0.5">
           Immutable snapshot receipts of past hardware acquisitions
         </p>
       </div>
@@ -79,11 +79,11 @@ const OrderHistoryPage = () => {
 
       {orders.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-4 shadow-sm">
-          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400">
+          <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-600">
             <Package className="w-6 h-6" />
           </div>
           <h2 className="text-base font-bold text-slate-900">No Orders Placed Yet</h2>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <p className="text-xs text-slate-600 max-w-sm mx-auto">
             You haven't completed any hardware purchases on VoltGrid yet.
           </p>
           <Link
@@ -98,7 +98,7 @@ const OrderHistoryPage = () => {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-mono text-[11px] uppercase tracking-wider">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 font-mono text-[11px] uppercase tracking-wider">
                   <tr>
                     <th className="px-6 py-3.5">Order ID</th>
                     <th className="px-6 py-3.5">Date Created</th>

@@ -77,7 +77,7 @@ const RegisterPage = () => {
             <Cpu className="w-6 h-6 text-teal-400" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create an Account</h1>
-          <p className="text-xs text-slate-500">Join VoltGrid to order electronics and manage shipments</p>
+          <p className="text-xs text-slate-600">Join VoltGrid to order electronics and manage shipments</p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5 shadow-sm">
@@ -94,7 +94,7 @@ const RegisterPage = () => {
                 Username
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="text"
                   name="username"
@@ -116,7 +116,7 @@ const RegisterPage = () => {
                 Email Address
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="email"
                   name="email"
@@ -138,7 +138,7 @@ const RegisterPage = () => {
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="password"
                   name="password"
@@ -160,7 +160,7 @@ const RegisterPage = () => {
                 Confirm Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="password"
                   name="password_confirm"
@@ -190,7 +190,7 @@ const RegisterPage = () => {
           </form>
         </div>
 
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-xs text-slate-600">
           Already have an account?{' '}
           <Link to="/login" className="font-semibold text-slate-900 hover:underline">
             Sign In Here

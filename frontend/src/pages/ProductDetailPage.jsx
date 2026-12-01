@@ -49,7 +49,7 @@ const ProductDetailPage = () => {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center space-y-4">
         <p className="text-slate-900 font-bold text-lg">Product Not Found</p>
-        <p className="text-slate-500 text-xs">The requested hardware slug could not be located in our catalog.</p>
+        <p className="text-slate-600 text-xs">The requested hardware slug could not be located in our catalog.</p>
         <Link
           to="/"
           className="inline-flex items-center space-x-2 px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold"
@@ -87,13 +87,13 @@ const ProductDetailPage = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Breadcrumb */}
-      <nav className="flex items-center space-x-2 text-xs text-slate-500">
+      <nav className="flex items-center space-x-2 text-xs text-slate-600">
         <Link to="/" className="hover:text-slate-900 flex items-center space-x-1">
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Catalog</span>
         </Link>
         <span>/</span>
-        <span className="text-slate-400 uppercase font-mono text-[11px]">{product.category?.name}</span>
+        <span className="text-slate-600 uppercase font-mono text-[11px]">{product.category?.name}</span>
         <span>/</span>
         <span className="text-slate-900 font-medium truncate max-w-xs">{product.name}</span>
       </nav>
@@ -121,7 +121,7 @@ const ProductDetailPage = () => {
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+            <div className="flex items-center justify-between text-[11px] text-slate-600 font-mono">
               <span>SKU: VG-{product.id.toString().padStart(5, '0')}</span>
               <span>VERIFIED HARDWARE ASSET</span>
             </div>
@@ -145,7 +145,7 @@ const ProductDetailPage = () => {
                 <span className="text-3xl font-extrabold text-slate-900 font-mono">
                   ${parseFloat(product.price).toFixed(2)}
                 </span>
-                <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">USD</span>
+                <span className="text-xs text-slate-600 uppercase tracking-wider font-semibold">USD</span>
               </div>
 
               <div className="border-t border-b border-slate-100 py-4">
@@ -160,13 +160,13 @@ const ProductDetailPage = () => {
               {/* Inventory details */}
               <div className="text-xs text-slate-600 space-y-1">
                 <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-400">Inventory Status</span>
+                  <span className="text-slate-600">Inventory Status</span>
                   <span className="font-semibold text-slate-900 font-mono">
                     {product.stock > 0 ? `${product.stock} units available` : 'Zero stock (Restocking)'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-1 border-b border-slate-50">
-                  <span className="text-slate-400">Order Routing</span>
+                  <span className="text-slate-600">Order Routing</span>
                   <span className="font-semibold text-slate-900">Direct Vendor Dispatch</span>
                 </div>
               </div>
@@ -193,6 +193,7 @@ const ProductDetailPage = () => {
                     <button
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                       disabled={quantity <= 1}
+                      aria-label="Decrease quantity"
                       className="px-3.5 py-2 text-slate-700 hover:bg-slate-200 disabled:opacity-40 text-sm font-semibold"
                     >
                       -
@@ -203,6 +204,7 @@ const ProductDetailPage = () => {
                     <button
                       onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
                       disabled={quantity >= product.stock}
+                      aria-label="Increase quantity"
                       className="px-3.5 py-2 text-slate-700 hover:bg-slate-200 disabled:opacity-40 text-sm font-semibold"
                     >
                       +
@@ -215,7 +217,7 @@ const ProductDetailPage = () => {
                   disabled={isOutOfStock || isSubmitting}
                   className={`flex-grow inline-flex items-center justify-center space-x-2 py-3 px-6 rounded-lg text-sm font-bold tracking-wide transition-colors ${
                     isOutOfStock
-                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                      ? 'bg-slate-100 text-slate-600 border border-slate-200 cursor-not-allowed'
                       : 'bg-slate-900 text-white hover:bg-slate-800 shadow-sm'
                   }`}
                 >
@@ -231,7 +233,7 @@ const ProductDetailPage = () => {
               </div>
 
               {/* Value Propositions */}
-              <div className="grid grid-cols-2 gap-3 pt-2 text-[11px] text-slate-500">
+              <div className="grid grid-cols-2 gap-3 pt-2 text-[11px] text-slate-600">
                 <div className="flex items-center space-x-2">
                   <ShieldCheck className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
                   <span>2-Year Manufacturer Warranty</span>

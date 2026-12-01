@@ -30,13 +30,13 @@ const PaymentCancelPage = () => {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-3">
             Payment Cancelled
           </h1>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+          <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto leading-relaxed">
             The checkout session was cancelled. No charges were made, and your selected items remain safely in your cart without any stock deduction.
           </p>
         </div>
 
         {orderId && (
-          <p className="text-[11px] font-mono text-slate-400">
+          <p className="text-[11px] font-mono text-slate-600">
             Pending Order Reference: {orderId}
           </p>
         )}

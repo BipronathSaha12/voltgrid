@@ -55,7 +55,7 @@ const Navbar = () => {
                 <span className="text-base font-bold tracking-tight text-slate-900 uppercase">
                   Volt<span className="text-teal-700">Grid</span>
                 </span>
-                <span className="text-[9px] tracking-widest text-slate-400 uppercase -mt-1 font-mono">
+                <span className="text-[9px] tracking-widest text-slate-600 uppercase -mt-1 font-mono">
                   Hardware Systems
                 </span>
               </div>
@@ -97,7 +97,7 @@ const Navbar = () => {
             >
               <ShoppingBag className="w-5 h-5" />
               {totalItems > 0 && (
-                <span className="absolute -top-1 -right-1 bg-teal-600 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                <span className="absolute -top-1 -right-1 bg-teal-700 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm">
                   {totalItems > 99 ? '99+' : totalItems}
                 </span>
               )}
@@ -110,7 +110,7 @@ const Navbar = () => {
                   onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
                   className="flex items-center space-x-2 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-md transition-colors border border-slate-200"
                 >
-                  <User className="w-3.5 h-3.5 text-slate-500" />
+                  <User className="w-3.5 h-3.5 text-slate-600" />
                   <span className="max-w-[110px] truncate">{user?.username}</span>
                 </button>
 
@@ -121,14 +121,14 @@ const Navbar = () => {
                   >
                     <div className="px-3 py-2 border-b border-slate-100 bg-slate-50">
                       <p className="font-semibold text-slate-900 truncate">{user?.username}</p>
-                      <p className="text-slate-500 truncate text-[11px]">{user?.email}</p>
+                      <p className="text-slate-600 truncate text-[11px]">{user?.email}</p>
                     </div>
 
                     <Link
                       to="/orders"
                       className="flex items-center px-3 py-2 text-slate-700 hover:bg-slate-50"
                     >
-                      <Package className="w-3.5 h-3.5 mr-2 text-slate-400" />
+                      <Package className="w-3.5 h-3.5 mr-2 text-slate-600" />
                       Order History
                     </Link>
 
@@ -175,6 +175,8 @@ const Navbar = () => {
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="md:hidden p-1.5 text-slate-700 hover:bg-slate-100 rounded-md"
+              aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isMenuOpen}
             >
               {isMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>

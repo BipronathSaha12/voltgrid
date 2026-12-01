@@ -143,18 +143,20 @@ const HomePage = () => {
         <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           {/* Search Input */}
           <div className="relative flex-grow max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search gadgets, specs, keyboards..."
+              aria-label="Search gadgets"
               className="w-full pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded text-xs text-slate-900 focus:bg-white focus:border-slate-900 transition-colors"
             />
             {searchTerm && (
               <button
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -176,13 +178,14 @@ const HomePage = () => {
               <span>In Stock Only</span>
             </label>
 
-            <span className="text-slate-300">|</span>
+            <span className="text-slate-400" aria-hidden="true">|</span>
 
             {/* Sort Selector */}
             <div className="flex items-center space-x-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-600" />
               <select
                 value={sortBy}
+                aria-label="Sort products"
                 onChange={(e) => {
                   setSortBy(e.target.value);
                   setCurrentPage(1);
@@ -209,7 +212,7 @@ const HomePage = () => {
           </div>
         ) : products.length > 0 ? (
           <div>
-            <div className="text-xs text-slate-500 mb-4 font-mono">
+            <div className="text-xs text-slate-600 mb-4 font-mono">
               Showing {products.length} of {totalCount} items
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -221,7 +224,7 @@ const HomePage = () => {
         ) : (
           <div className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
             <p className="text-slate-900 font-semibold text-sm">No hardware matching your criteria</p>
-            <p className="text-slate-500 text-xs">
+            <p className="text-slate-600 text-xs">
               Try adjusting your category filter, clearing your search query, or unchecking "In Stock Only".
             </p>
             <button

@@ -34,7 +34,7 @@ const CartPage = () => {
           <ShoppingBag className="w-6 h-6" />
         </div>
         <h2 className="text-xl font-bold text-slate-900">Sign in to access your persistent cart</h2>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+        <p className="text-xs text-slate-600 max-w-sm mx-auto">
           VoltGrid carts are synchronized securely across all your devices with real-time inventory validation.
         </p>
         <Link
@@ -50,11 +50,11 @@ const CartPage = () => {
   if (items.length === 0) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
+        <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-600">
           <ShoppingBag className="w-6 h-6" />
         </div>
         <h2 className="text-xl font-bold text-slate-900">Your cart is currently empty</h2>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto">
+        <p className="text-xs text-slate-600 max-w-sm mx-auto">
           Explore our precision hardware catalog and add gadgets to begin checkout.
         </p>
         <Link
@@ -72,7 +72,7 @@ const CartPage = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Shopping Cart</h1>
-        <p className="text-xs text-slate-500 mt-1 font-mono">
+        <p className="text-xs text-slate-600 mt-1 font-mono">
           {totalItems} hardware item(s) selected for procurement
         </p>
       </div>
@@ -106,7 +106,7 @@ const CartPage = () => {
                       }}
                     />
                     <div>
-                      <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                      <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-600">
                         {product.category?.name}
                       </span>
                       <Link to={`/products/${product.slug}`}>
@@ -114,7 +114,7 @@ const CartPage = () => {
                           {product.name}
                         </h3>
                       </Link>
-                      <div className="text-xs text-slate-500 font-mono mt-0.5">
+                      <div className="text-xs text-slate-600 font-mono mt-0.5">
                         ${parseFloat(product.price).toFixed(2)} USD
                       </div>
                     </div>
@@ -146,7 +146,7 @@ const CartPage = () => {
                     </div>
 
                     <div className="text-right min-w-[80px]">
-                      <div className="text-xs text-slate-400 font-mono text-[10px] uppercase">Subtotal</div>
+                      <div className="text-xs text-slate-600 font-mono text-[10px] uppercase">Subtotal</div>
                       <div className="text-sm font-bold text-slate-900 font-mono">
                         ${parseFloat(item.subtotal).toFixed(2)}
                       </div>
@@ -156,7 +156,8 @@ const CartPage = () => {
                     <button
                       onClick={() => handleRemoveItem(item.id)}
                       disabled={isLoading}
-                      className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-40 rounded transition-colors"
+                      aria-label={`Remove ${product.name} from cart`}
+                      className="p-1.5 text-slate-600 hover:text-red-700 disabled:opacity-40 rounded transition-colors"
                       title="Remove from cart"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -178,7 +179,7 @@ const CartPage = () => {
 
             <button
               onClick={clearCart}
-              className="text-xs font-semibold text-slate-400 hover:text-red-600 transition-colors"
+              className="text-xs font-semibold text-slate-600 hover:text-red-700 transition-colors"
             >
               Clear Entire Cart
             </button>
@@ -210,7 +211,7 @@ const CartPage = () => {
             <div className="pt-3 border-t border-slate-200 flex justify-between items-baseline">
               <span className="text-sm font-bold text-slate-900">Total Amount</span>
               <span className="text-xl font-bold font-mono text-slate-900">
-                ${parseFloat(totalAmount).toFixed(2)} <span className="text-xs font-normal text-slate-500">USD</span>
+                ${parseFloat(totalAmount).toFixed(2)} <span className="text-xs font-normal text-slate-600">USD</span>
               </span>
             </div>
           </div>
@@ -224,7 +225,7 @@ const CartPage = () => {
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <div className="pt-2 text-[11px] text-slate-500 flex items-center space-x-2 border-t border-slate-100">
+          <div className="pt-2 text-[11px] text-slate-600 flex items-center space-x-2 border-t border-slate-100">
             <ShieldCheck className="w-4 h-4 text-teal-600 flex-shrink-0" />
             <span>Encrypted checkout powered by Stripe in sandbox mode</span>
           </div>

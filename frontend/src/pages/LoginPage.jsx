@@ -59,7 +59,7 @@ const LoginPage = () => {
             <Cpu className="w-6 h-6 text-teal-400" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sign in to VoltGrid</h1>
-          <p className="text-xs text-slate-500">Access your synchronized hardware cart and order history</p>
+          <p className="text-xs text-slate-600">Access your synchronized hardware cart and order history</p>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5 shadow-sm">
@@ -76,7 +76,7 @@ const LoginPage = () => {
                 Username
               </label>
               <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="text"
                   value={username}
@@ -94,7 +94,7 @@ const LoginPage = () => {
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                 <input
                   type="password"
                   value={password}
@@ -119,7 +119,7 @@ const LoginPage = () => {
 
           {/* Seeded Credentials Helper Bar */}
           <div className="pt-3 border-t border-slate-100 text-[11px] space-y-2">
-            <span className="text-slate-400 font-semibold block uppercase tracking-wider">
+            <span className="text-slate-600 font-semibold block uppercase tracking-wider">
               Test Accounts (Auto-Seeded):
             </span>
             <div className="flex items-center space-x-2">
@@ -141,7 +141,7 @@ const LoginPage = () => {
           </div>
         </div>
 
-        <div className="text-center text-xs text-slate-500">
+        <div className="text-center text-xs text-slate-600">
           Don't have an account yet?{' '}
           <Link to="/register" className="font-semibold text-slate-900 hover:underline">
             Create an Account

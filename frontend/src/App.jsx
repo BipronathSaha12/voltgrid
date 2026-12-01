@@ -22,7 +22,7 @@ const NotFoundPage = () => (
   <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
     <h1 className="text-4xl font-extrabold text-slate-900 font-mono">404</h1>
     <p className="text-sm font-semibold text-slate-700">Page Not Found</p>
-    <p className="text-xs text-slate-500">The hardware resource or route you requested does not exist.</p>
+    <p className="text-xs text-slate-600">The hardware resource or route you requested does not exist.</p>
     <Link
       to="/"
       className="inline-flex items-center px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold hover:bg-slate-800"

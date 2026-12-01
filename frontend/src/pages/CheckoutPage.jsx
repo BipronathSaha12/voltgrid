@@ -26,7 +26,7 @@ const CheckoutPage = () => {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center space-y-4">
         <p className="text-base font-bold text-slate-900">Your cart is empty</p>
-        <p className="text-xs text-slate-500">Please add items to your cart before proceeding to checkout.</p>
+        <p className="text-xs text-slate-600">Please add items to your cart before proceeding to checkout.</p>
         <Link
           to="/"
           className="inline-flex items-center px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold"
@@ -85,8 +85,8 @@ const CheckoutPage = () => {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Checkout & Dispatch</h1>
-          <p className="text-xs text-slate-500 font-mono mt-0.5">Secure Transaction Protocol // Stripe Checkout</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Checkout &amp; Dispatch</h1>
+          <p className="text-xs text-slate-600 font-mono mt-0.5">Secure Transaction Protocol // Stripe Checkout</p>
         </div>
         <Link to="/cart" className="inline-flex items-center text-xs font-semibold text-slate-600 hover:text-slate-900">
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
@@ -109,7 +109,7 @@ const CheckoutPage = () => {
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
                 1. Delivery & Recipient Information
               </h2>
-              <span className="text-[11px] text-slate-400 font-mono">ALL FIELDS MANDATORY</span>
+              <span className="text-[11px] text-slate-600 font-mono">ALL FIELDS MANDATORY</span>
             </div>
 
             <div className="space-y-4">
@@ -238,7 +238,7 @@ const CheckoutPage = () => {
             {items.map((item) => (
               <div key={item.id} className="py-2.5 flex items-center justify-between text-xs">
                 <div className="flex items-center space-x-3 truncate pr-2">
-                  <span className="font-mono text-slate-400 font-semibold">{item.quantity}x</span>
+                  <span className="font-mono text-slate-600 font-semibold">{item.quantity}x</span>
                   <span className="font-medium text-slate-800 truncate">{item.product.name}</span>
                 </div>
                 <span className="font-mono font-bold text-slate-900 whitespace-nowrap">
