@@ -88,6 +88,9 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         self.assertEqual(order.total_amount, Decimal('90.00'))
         self.assertEqual(order.payment_status, Order.STATUS_PENDING)
         self.assertEqual(order.stripe_checkout_session_id, 'cs_test_server_price_123')
+        create_kwargs = mock_session_create.call_args.kwargs
+        self.assertEqual(create_kwargs.get('allowed_payment_method_types'), ['card'])
+        self.assertNotIn('payment_method_types', create_kwargs)
 
     @patch('orders.views.stripe.checkout.Session.create', side_effect=Exception("Stripe unavailable"))
     def test_checkout_fails_closed_in_production_when_stripe_errors(self, mock_session_create):

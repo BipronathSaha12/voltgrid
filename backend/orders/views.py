@@ -151,7 +151,7 @@ class CheckoutView(views.APIView):
             else:
                 try:
                     session = stripe.checkout.Session.create(
-                        payment_method_types=['card'],
+                        allowed_payment_method_types=['card'],
                         mode='payment',
                         line_items=stripe_line_items,
                         success_url=success_url,
