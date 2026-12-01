@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { catalogService } from '../services/catalog.service';
 import ProductCard from '../components/product/ProductCard';
 import { ProductCardSkeleton } from '../components/common/Skeleton';
 
 const HomePage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedCategory = searchParams.get('category') || '';
+
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -13,11 +17,15 @@ const HomePage = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   // Filters
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortBy, setSortBy] = useState('-created_at');
   const [inStockOnly, setInStockOnly] = useState(false);
+
+  // Reset to page 1 when URL category changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory]);
 
   // Debounce search input
   useEffect(() => {
@@ -77,8 +85,12 @@ const HomePage = () => {
   }, [fetchProducts]);
 
   const handleCategorySelect = (slug) => {
-    setSelectedCategory(slug);
     setCurrentPage(1);
+    if (slug) {
+      setSearchParams({ category: slug });
+    } else {
+      setSearchParams({});
+    }
   };
 
   return (
@@ -214,9 +226,9 @@ const HomePage = () => {
             </p>
             <button
               onClick={() => {
-                setSelectedCategory('');
                 setSearchTerm('');
                 setInStockOnly(false);
+                setSearchParams({});
               }}
               className="mt-2 inline-flex items-center px-3 py-1.5 bg-slate-900 text-white rounded text-xs font-semibold"
             >
