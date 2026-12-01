@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShieldCheck, Lock, CreditCard, RefreshCw, Cpu } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ShieldCheck, Lock, Truck, RefreshCw, Cpu } from 'lucide-react';
 
 const Footer = () => {
   return (
@@ -14,15 +15,15 @@ const Footer = () => {
             </div>
             <div className="flex items-center space-x-2">
               <Lock className="w-4 h-4 text-teal-600 flex-shrink-0" />
-              <span>Stripe 256-bit Encrypted Checkout</span>
+              <span>256-Bit Encrypted Checkout</span>
             </div>
             <div className="flex items-center space-x-2">
               <RefreshCw className="w-4 h-4 text-teal-600 flex-shrink-0" />
-              <span>Live Real-Time Inventory Locks</span>
+              <span>Real-Time Stock Availability</span>
             </div>
             <div className="flex items-center space-x-2">
-              <CreditCard className="w-4 h-4 text-teal-600 flex-shrink-0" />
-              <span>Sandbox Test Mode (4242..)</span>
+              <Truck className="w-4 h-4 text-teal-600 flex-shrink-0" />
+              <span>Insured Express Dispatch</span>
             </div>
           </div>
         </div>
@@ -38,13 +39,20 @@ const Footer = () => {
               VOLTGRID SYSTEMS
             </span>
             <span className="text-xs text-slate-400 border-l border-slate-200 pl-2">
-              Single-Vendor Electronics Storefront
+              Precision Electronics &amp; Gadgets
             </span>
           </div>
 
-          <div className="text-xs text-slate-400 flex items-center space-x-6">
-            <span>Server: PostgreSQL + DRF</span>
-            <span>Payments: Stripe Checkout</span>
+          <div className="text-xs text-slate-400 flex flex-wrap items-center justify-center md:justify-end gap-x-6 gap-y-2">
+            <Link to="/" className="hover:text-slate-700 transition-colors">
+              Storefront
+            </Link>
+            <Link to="/cart" className="hover:text-slate-700 transition-colors">
+              Cart
+            </Link>
+            <Link to="/orders" className="hover:text-slate-700 transition-colors">
+              Orders
+            </Link>
             <span>&copy; {new Date().getFullYear()} VoltGrid Inc. All rights reserved.</span>
           </div>
         </div>

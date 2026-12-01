@@ -134,7 +134,7 @@ const PaymentSuccessPage = () => {
 
         <div className="pt-4 border-t border-slate-100 flex items-center justify-center space-x-2 text-[11px] text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-          <span>Inventory units decremented atomically in PostgreSQL</span>
+          <span>Payment verified and inventory reserved for dispatch</span>
         </div>
       </div>
     </div>
