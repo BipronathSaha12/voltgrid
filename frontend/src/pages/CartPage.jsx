@@ -126,7 +126,8 @@ const CartPage = () => {
                     <div className="flex items-center border border-slate-200 rounded-md overflow-hidden bg-slate-50">
                       <button
                         onClick={() => handleUpdateQuantity(item.id, item.quantity - 1)}
-                        className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 text-xs font-bold"
+                        disabled={isLoading}
+                        className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold"
                         aria-label="Decrease quantity"
                       >
                         -
@@ -136,7 +137,7 @@ const CartPage = () => {
                       </span>
                       <button
                         onClick={() => handleUpdateQuantity(item.id, item.quantity + 1)}
-                        disabled={item.quantity >= product.stock}
+                        disabled={isLoading || item.quantity >= product.stock}
                         className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-xs font-bold"
                         aria-label="Increase quantity"
                       >
@@ -154,7 +155,8 @@ const CartPage = () => {
                     {/* Remove Icon */}
                     <button
                       onClick={() => handleRemoveItem(item.id)}
-                      className="p-1.5 text-slate-400 hover:text-red-600 rounded transition-colors"
+                      disabled={isLoading}
+                      className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-40 rounded transition-colors"
                       title="Remove from cart"
                     >
                       <Trash2 className="w-4 h-4" />

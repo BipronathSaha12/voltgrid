@@ -62,7 +62,7 @@ const HomePage = () => {
 
       const data = await catalogService.getProducts(params);
       setProducts(data.results || data);
-      setTotalCount(data.count || (data.results ? data.results.length : data.length));
+      setTotalCount(data.count ?? (data.results ? data.results.length : data.length));
       setTotalPages(data.count ? Math.ceil(data.count / 12) : 1);
     } catch (err) {
       console.error('Failed to fetch products:', err);

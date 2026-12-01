@@ -9,7 +9,8 @@ const LoginPage = () => {
   const location = useLocation();
 
   const searchParams = new URLSearchParams(location.search);
-  const next = searchParams.get('next') || '/';
+  const rawNext = searchParams.get('next') || '/';
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

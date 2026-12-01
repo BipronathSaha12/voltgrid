@@ -5,14 +5,18 @@ import { orderService } from '../services/order.service';
 
 const OrderHistoryPage = () => {
   const [orders, setOrders] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const loadOrders = async () => {
+      setIsLoading(true);
       try {
-        const data = await orderService.getOrders();
+        const data = await orderService.getOrders(currentPage);
         setOrders(data.results || data);
+        setTotalPages(data.count ? Math.ceil(data.count / 12) : 1);
       } catch (err) {
         console.error('Failed to load orders:', err);
         setError('Failed to fetch order history.');
@@ -21,7 +25,7 @@ const OrderHistoryPage = () => {
       }
     };
     loadOrders();
-  }, []);
+  }, [currentPage]);
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -90,58 +94,82 @@ const OrderHistoryPage = () => {
           </Link>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-mono text-[11px] uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-3.5">Order ID</th>
-                  <th className="px-6 py-3.5">Date Created</th>
-                  <th className="px-6 py-3.5">Items Snapshot</th>
-                  <th className="px-6 py-3.5">Status</th>
-                  <th className="px-6 py-3.5">Total Amount</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {orders.map((order) => {
-                  const itemCount = order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
-                  return (
-                    <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-6 py-4 font-mono font-bold text-slate-900">
-                        {order.id.slice(0, 8)}...
-                      </td>
-                      <td className="px-6 py-4 text-slate-600">
-                        {new Date(order.created_at).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </td>
-                      <td className="px-6 py-4 text-slate-600">
-                        {itemCount} item(s)
-                      </td>
-                      <td className="px-6 py-4">
-                        {getStatusBadge(order.payment_status)}
-                      </td>
-                      <td className="px-6 py-4 font-mono font-bold text-slate-900">
-                        ${parseFloat(order.total_amount).toFixed(2)} USD
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Link
-                          to={`/orders/${order.id}`}
-                          className="inline-flex items-center space-x-1 text-slate-900 hover:text-teal-700 font-semibold"
-                        >
-                          <span>View Details</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        <div className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 border-b border-slate-200 font-mono text-[11px] uppercase tracking-wider">
+                  <tr>
+                    <th className="px-6 py-3.5">Order ID</th>
+                    <th className="px-6 py-3.5">Date Created</th>
+                    <th className="px-6 py-3.5">Items Snapshot</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5">Total Amount</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {orders.map((order) => {
+                    const itemCount = order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
+                    return (
+                      <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-mono font-bold text-slate-900">
+                          {order.id.slice(0, 8)}...
+                        </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {new Date(order.created_at).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {itemCount} item(s)
+                        </td>
+                        <td className="px-6 py-4">
+                          {getStatusBadge(order.payment_status)}
+                        </td>
+                        <td className="px-6 py-4 font-mono font-bold text-slate-900">
+                          ${parseFloat(order.total_amount).toFixed(2)} USD
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <Link
+                            to={`/orders/${order.id}`}
+                            className="inline-flex items-center space-x-1 text-slate-900 hover:text-teal-700 font-semibold"
+                          >
+                            <span>View Details</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center space-x-2">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+              >
+                Previous
+              </button>
+              <span className="text-xs font-mono text-slate-600 px-3">
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
