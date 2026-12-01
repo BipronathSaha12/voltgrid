@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, Lock, ArrowLeft, ArrowRight, AlertCircle } from 'lucide-react';
+import { Lock, ArrowLeft, ArrowRight, AlertCircle } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/order.service';
@@ -85,8 +85,8 @@ const CheckoutPage = () => {
       {/* Header */}
       <div className="flex items-center justify-between border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Checkout &amp; Dispatch</h1>
-          <p className="text-xs text-slate-600 font-mono mt-0.5">Delivery Details &amp; Encrypted Payment</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Checkout</h1>
+          <p className="text-xs text-slate-600 mt-0.5">Enter your shipping destination to complete your order</p>
         </div>
         <Link to="/cart" className="inline-flex items-center text-xs font-semibold text-slate-600 hover:text-slate-900">
           <ArrowLeft className="w-3.5 h-3.5 mr-1" />
@@ -107,9 +107,9 @@ const CheckoutPage = () => {
           <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 space-y-5 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                1. Delivery & Recipient Information
+                Delivery &amp; Recipient Information
               </h2>
-              <span className="text-[11px] text-slate-600 font-mono">ALL FIELDS MANDATORY</span>
+              <span className="text-[11px] text-slate-600 font-mono">Required</span>
             </div>
 
             <div className="space-y-4">
@@ -207,24 +207,13 @@ const CheckoutPage = () => {
             </div>
           </div>
 
-          {/* Hosted Stripe Checkout Assurance */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-2.5 shadow-sm">
-            <div className="flex items-center space-x-2 text-slate-900 font-bold text-xs uppercase tracking-wider">
-              <ShieldCheck className="w-4 h-4 text-teal-700 flex-shrink-0" />
-              <span>2. Hosted Encrypted Payment via Stripe</span>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              You will be redirected to Stripe&apos;s PCI-DSS Level 1 hosted checkout page to authorize payment securely. VoltGrid never collects, handles, or stores your payment card or account details.
-            </p>
-          </div>
-
           <button
             type="submit"
             disabled={isSubmitting}
             className="w-full inline-flex items-center justify-center space-x-2 py-3.5 px-6 bg-slate-900 text-white rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-slate-800 transition-colors shadow-sm disabled:opacity-50"
           >
             <Lock className="w-4 h-4" />
-            <span>{isSubmitting ? 'Securing Transaction...' : `Pay $${parseFloat(totalAmount).toFixed(2)} with Stripe`}</span>
+            <span>{isSubmitting ? 'Redirecting to Checkout...' : `Continue to Payment — $${parseFloat(totalAmount).toFixed(2)}`}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>

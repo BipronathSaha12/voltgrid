@@ -132,7 +132,7 @@ class CheckoutView(views.APIView):
                     },
                     'quantity': ld['quantity'],
                 }
-                if ld['image_url']:
+                if ld['image_url'] and ld['image_url'].startswith('https://'):
                     item_payload['price_data']['product_data']['images'] = [ld['image_url']]
                 stripe_line_items.append(item_payload)
 
