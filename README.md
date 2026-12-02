@@ -232,20 +232,21 @@ OK
 10. Navigate to `/orders` to view your customer order history table.
 
 ### 6.2 Testing Webhooks via Stripe CLI (Optional Local Webhook Forwarding)
-To test live webhook delivery from Stripe to your local Django backend:
-1. Download and install the [Stripe CLI](https://stripe.com/docs/stripe-cli).
-2. Log in with your Stripe test account:
-   ```bash
-   stripe login
+To test live webhook delivery from Stripe to your local Django backend without administrator privileges:
+1. Install Stripe CLI locally (either globally or into `backend/venv/Scripts/stripe.exe` from [Stripe CLI Releases](https://github.com/stripe/stripe-cli/releases)).
+2. Log in with your Stripe test account (`stripe login`) or supply `STRIPE_SECRET_KEY` via `backend/.env`.
+3. Start the webhook forwarder using the included helper script:
+   ```powershell
+   .\backend\scripts\start_stripe_webhook.ps1
    ```
-3. Forward webhook events to your local backend endpoint:
-   ```bash
-   stripe listen --forward-to localhost:8000/api/orders/webhook/stripe/
+   Or invoke Stripe CLI directly specifying the handled events:
+   ```powershell
+   .\backend\venv\Scripts\stripe.exe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed,payment_intent.payment_failed --forward-to http://127.0.0.1:8000/api/orders/webhook/stripe/
    ```
-4. Copy the webhook signing secret output by the CLI (`whsec_...`) and update `STRIPE_WEBHOOK_SECRET` in `backend/.env`.
-5. Trigger test events:
-   ```bash
-   stripe trigger checkout.session.completed
+4. Copy the webhook signing secret output by the CLI (`whsec_...`) into `STRIPE_WEBHOOK_SECRET` in `backend/.env` and restart Django.
+5. Trigger test events in a separate terminal:
+   ```powershell
+   .\backend\venv\Scripts\stripe.exe trigger checkout.session.completed
    ```
 
 ---
