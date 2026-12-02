@@ -1,5 +1,7 @@
 from django.core.cache import cache
+from django.contrib.postgres.indexes import GinIndex, OpClass
 from django.db import models
+from django.db.models.functions import Upper
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.core.validators import MinValueValidator
@@ -31,6 +33,12 @@ class Category(models.Model):
     class Meta:
         verbose_name_plural = "Categories"
         ordering = ['name']
+        indexes = [
+            GinIndex(
+                OpClass(Upper('name'), name='gin_trgm_ops'),
+                name='catalog_cat_upper_name_trgm',
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -57,6 +65,14 @@ class Product(models.Model):
         indexes = [
             models.Index(fields=['is_active', '-created_at', '-id']),
             models.Index(fields=['category', 'is_active']),
+            GinIndex(
+                OpClass(Upper('name'), name='gin_trgm_ops'),
+                name='catalog_prod_upper_name_trgm',
+            ),
+            GinIndex(
+                OpClass(Upper('description'), name='gin_trgm_ops'),
+                name='catalog_prod_upper_desc_trgm',
+            ),
         ]
         constraints = [
             models.CheckConstraint(

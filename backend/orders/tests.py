@@ -471,3 +471,69 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         csv_body = b"".join(response.streaming_content).decode('utf-8')
         self.assertIn(str(order.id), csv_body)
         self.assertIn('Paid', csv_body)
+
+    def test_prune_stale_records_expires_pending_orders_webhooks_and_tokens(self):
+        from datetime import timedelta
+        from io import StringIO
+        from django.core.management import call_command
+        from django.utils import timezone
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+
+        now = timezone.now()
+        old_pending = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_stale_pending',
+        )
+        Order.objects.filter(id=old_pending.id).update(created_at=now - timedelta(hours=30))
+
+        fresh_pending = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_fresh_pending',
+        )
+        old_paid = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+            stripe_checkout_session_id='cs_old_paid',
+        )
+        Order.objects.filter(id=old_paid.id).update(created_at=now - timedelta(hours=72))
+
+        old_evt = ProcessedStripeEvent.objects.create(event_id='evt_old_1', event_type='checkout.session.completed')
+        ProcessedStripeEvent.objects.filter(event_id=old_evt.event_id).update(processed_at=now - timedelta(days=100))
+        fresh_evt = ProcessedStripeEvent.objects.create(event_id='evt_fresh_1', event_type='checkout.session.completed')
+
+        OutstandingToken.objects.create(
+            user=self.user1,
+            jti=uuid.uuid4().hex,
+            token='expired.jwt.token',
+            created_at=now - timedelta(days=10),
+            expires_at=now - timedelta(days=1),
+        )
+
+        # Dry run leaves everything untouched
+        dry_out = StringIO()
+        call_command('prune_stale_records', '--dry-run', stdout=dry_out)
+        old_pending.refresh_from_db()
+        self.assertEqual(old_pending.payment_status, Order.STATUS_PENDING)
+        self.assertTrue(ProcessedStripeEvent.objects.filter(event_id='evt_old_1').exists())
+
+        # Actual run prunes stale rows cleanly
+        out = StringIO()
+        call_command('prune_stale_records', '--pending-hours', '24', '--webhook-days', '90', stdout=out)
+
+        old_pending.refresh_from_db()
+        fresh_pending.refresh_from_db()
+        old_paid.refresh_from_db()
+        self.assertEqual(old_pending.payment_status, Order.STATUS_FAILED)
+        self.assertEqual(fresh_pending.payment_status, Order.STATUS_PENDING)
+        self.assertEqual(old_paid.payment_status, Order.STATUS_PAID)
+        self.assertFalse(ProcessedStripeEvent.objects.filter(event_id='evt_old_1').exists())
+        self.assertTrue(ProcessedStripeEvent.objects.filter(event_id='evt_fresh_1').exists())
+        self.assertEqual(OutstandingToken.objects.count(), 0)

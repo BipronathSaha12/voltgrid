@@ -1,3 +1,4 @@
+from django.db import connection
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -127,3 +128,34 @@ class AccountsAuthTests(APITestCase):
         response = self.client.get(self.me_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['username'], 'existinguser')
+
+    def test_registration_normalizes_email_and_rejects_case_duplicates(self):
+        payload = {
+            'username': '  NewTechUser  ',
+            'email': '  NewTechUser@Example.COM ',
+            'password': 'SecurePassword123!',
+            'password_confirm': 'SecurePassword123!',
+        }
+        resp1 = self.client.post(self.register_url, payload)
+        self.assertEqual(resp1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp1.data['user']['username'], 'NewTechUser')
+        self.assertEqual(resp1.data['user']['email'], 'newtechuser@example.com')
+
+        dup_payload = {
+            'username': 'newtechuser',
+            'email': 'NEWTECHUSER@example.com',
+            'password': 'SecurePassword123!',
+            'password_confirm': 'SecurePassword123!',
+        }
+        resp2 = self.client.post(self.register_url, dup_payload)
+        self.assertEqual(resp2.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('username', resp2.data)
+
+    def test_case_insensitive_user_functional_indexes_exist(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT indexname FROM pg_indexes WHERE tablename = 'auth_user' "
+                "AND indexname IN ('auth_user_upper_username_idx', 'auth_user_upper_email_idx');"
+            )
+            found = {row[0] for row in cursor.fetchall()}
+        self.assertEqual(found, {'auth_user_upper_username_idx', 'auth_user_upper_email_idx'})

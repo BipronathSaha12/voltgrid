@@ -2,6 +2,7 @@ from decimal import Decimal
 from io import StringIO
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
@@ -147,3 +148,28 @@ class CatalogAPITests(APITestCase):
 
         resp2 = self.client.get(url)
         self.assertEqual(len(resp2.data), 3)
+
+    def test_trigram_search_indexes_exist_and_partial_match_works(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT indexname FROM pg_indexes WHERE indexname IN ("
+                "'catalog_cat_upper_name_trgm', "
+                "'catalog_prod_upper_name_trgm', "
+                "'catalog_prod_upper_desc_trgm'"
+                ");"
+            )
+            found = {row[0] for row in cursor.fetchall()}
+        self.assertEqual(
+            found,
+            {
+                'catalog_cat_upper_name_trgm',
+                'catalog_prod_upper_name_trgm',
+                'catalog_prod_upper_desc_trgm',
+            },
+        )
+
+        # Partial substring search across both name and description
+        resp = self.client.get(reverse('product-list') + '?search=tactile')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(resp.data['results']), 1)
+        self.assertEqual(resp.data['results'][0]['slug'], 'mechanical-keyboard-pro')

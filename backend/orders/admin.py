@@ -145,5 +145,7 @@ class OrderAdmin(admin.ModelAdmin):
 class ProcessedStripeEventAdmin(admin.ModelAdmin):
     list_display = ('event_id', 'event_type', 'processed_at')
     list_per_page = 25
+    show_full_result_count = False
+    date_hierarchy = 'processed_at'
     search_fields = ('event_id', 'event_type')
     readonly_fields = ('event_id', 'event_type', 'processed_at')

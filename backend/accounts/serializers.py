@@ -18,14 +18,16 @@ class RegisterSerializer(serializers.Serializer):
     password_confirm = serializers.CharField(write_only=True, min_length=8)
 
     def validate_username(self, value):
-        if User.objects.filter(username__iexact=value).exists():
+        normalized = value.strip()
+        if User.objects.filter(username__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this username already exists.")
-        return value
+        return normalized
 
     def validate_email(self, value):
-        if User.objects.filter(email__iexact=value).exists():
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
             raise serializers.ValidationError("A user with this email address already exists.")
-        return value
+        return normalized
 
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
