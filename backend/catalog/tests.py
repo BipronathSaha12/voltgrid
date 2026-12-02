@@ -1,10 +1,12 @@
 from decimal import Decimal
 from io import StringIO
+from django.core.cache import cache
 from django.core.management import call_command
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
-from .models import Category, Product
+from .models import Category, Product, CATEGORY_LIST_CACHE_KEY
 
 class CatalogAPITests(APITestCase):
     def setUp(self):
@@ -131,3 +133,17 @@ class CatalogAPITests(APITestCase):
         slugs_p1 = {p['slug'] for p in page1}
         slugs_p2 = {p['slug'] for p in page2}
         self.assertEqual(len(slugs_p1.intersection(slugs_p2)), 0)
+
+    @override_settings(CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'cat-test'}})
+    def test_category_list_cache_populates_and_invalidates(self):
+        cache.clear()
+        url = reverse('category_list')
+        resp1 = self.client.get(url)
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(cache.get(CATEGORY_LIST_CACHE_KEY))
+
+        Category.objects.create(name='Smart Docks', slug='smart-docks')
+        self.assertIsNone(cache.get(CATEGORY_LIST_CACHE_KEY))
+
+        resp2 = self.client.get(url)
+        self.assertEqual(len(resp2.data), 3)

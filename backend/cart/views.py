@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import views, status, permissions
 from rest_framework.response import Response
@@ -6,12 +7,26 @@ from .models import Cart, CartItem
 from .serializers import CartSerializer
 from catalog.models import Product
 
+_CART_ITEMS_PREFETCH = Prefetch(
+    'items',
+    queryset=CartItem.objects.select_related('product__category').order_by('id'),
+)
+
+
+def _get_prefetched_cart(user):
+    cart, _ = Cart.objects.get_or_create(user=user)
+    return Cart.objects.prefetch_related(_CART_ITEMS_PREFETCH).get(id=cart.id)
+
+
+def _reload_prefetched_cart(cart_id):
+    return Cart.objects.prefetch_related(_CART_ITEMS_PREFETCH).get(id=cart_id)
+
 
 class CartDetailView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        cart, _ = Cart.objects.get_or_create(user=request.user)
+        cart = _get_prefetched_cart(request.user)
         serializer = CartSerializer(cart, context={'request': request})
         return Response(serializer.data)
 
@@ -82,7 +97,7 @@ class CartItemCreateView(views.APIView):
                 return Response(
                     {
                         "detail": f"Added {allowed_add} item(s). Quantity capped at live stock level ({product.stock}).",
-                        "cart": CartSerializer(cart, context={'request': request}).data
+                        "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
                     },
                     status=status.HTTP_200_OK
                 )
@@ -96,7 +111,7 @@ class CartItemCreateView(views.APIView):
         return Response(
             {
                 "detail": f"Added {product.name} to cart.",
-                "cart": CartSerializer(cart, context={'request': request}).data
+                "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
             },
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
         )
@@ -127,7 +142,7 @@ class CartItemUpdateDeleteView(views.APIView):
                 return Response(
                     {
                         "detail": "Item removed from cart.",
-                        "cart": CartSerializer(cart, context={'request': request}).data
+                        "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
                     },
                     status=status.HTTP_200_OK
                 )
@@ -151,7 +166,7 @@ class CartItemUpdateDeleteView(views.APIView):
         return Response(
             {
                 "detail": "Cart item updated.",
-                "cart": CartSerializer(cart, context={'request': request}).data
+                "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
             },
             status=status.HTTP_200_OK
         )
@@ -164,7 +179,7 @@ class CartItemUpdateDeleteView(views.APIView):
         return Response(
             {
                 "detail": "Item removed from cart.",
-                "cart": CartSerializer(cart, context={'request': request}).data
+                "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
             },
             status=status.HTTP_200_OK
         )
@@ -179,7 +194,7 @@ class CartClearView(views.APIView):
         return Response(
             {
                 "detail": "Cart cleared.",
-                "cart": CartSerializer(cart, context={'request': request}).data
+                "cart": CartSerializer(_reload_prefetched_cart(cart.id), context={'request': request}).data
             },
             status=status.HTTP_200_OK
         )

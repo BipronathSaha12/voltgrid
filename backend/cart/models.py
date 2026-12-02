@@ -13,7 +13,11 @@ class Cart(models.Model):
 
     @property
     def total_amount(self):
-        return sum(item.subtotal for item in self.items.select_related('product').all())
+        if 'items' in getattr(self, '_prefetched_objects_cache', {}):
+            items = self.items.all()
+        else:
+            items = self.items.select_related('product').all()
+        return sum(item.subtotal for item in items)
 
     @property
     def total_items(self):

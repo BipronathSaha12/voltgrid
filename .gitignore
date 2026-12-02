@@ -10,6 +10,7 @@ frontend/.env.*.local
 
 # Python
 backend/venv/
+backend/staticfiles/
 venv/
 ENV/
 env/

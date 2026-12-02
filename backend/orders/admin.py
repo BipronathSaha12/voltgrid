@@ -1,8 +1,15 @@
 import csv
 from django.contrib import admin
-from django.http import HttpResponse
+from django.http import StreamingHttpResponse
 from django.utils.html import format_html
 from .models import Order, OrderItem, ProcessedStripeEvent
+
+
+class _CsvEcho:
+    """Line-buffer shim enabling zero-copy csv.writer streaming."""
+
+    def write(self, value):
+        return value
 
 
 class SlipDownloadedFilter(admin.SimpleListFilter):
@@ -80,24 +87,27 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.action(description="Export selected orders to CSV")
     def export_orders_csv(self, request, queryset):
-        response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="voltgrid-orders.csv"'
-        writer = csv.writer(response)
-        writer.writerow([
-            'Order ID', 'Username', 'Customer Name', 'City',
-            'Total (USD)', 'Payment Status', 'Slip Downloaded At', 'Created At'
-        ])
-        for order in queryset.select_related('user'):
-            writer.writerow([
-                str(order.id),
-                order.user.username,
-                order.full_name,
-                order.city,
-                f"{order.total_amount:.2f}",
-                order.payment_status,
-                order.receipt_downloaded_at.isoformat() if order.receipt_downloaded_at else '',
-                order.created_at.isoformat(),
+        writer = csv.writer(_CsvEcho())
+
+        def row_generator():
+            yield writer.writerow([
+                'Order ID', 'Username', 'Customer Name', 'City',
+                'Total (USD)', 'Payment Status', 'Slip Downloaded At', 'Created At'
             ])
+            for order in queryset.select_related('user').iterator(chunk_size=1000):
+                yield writer.writerow([
+                    str(order.id),
+                    order.user.username,
+                    order.full_name,
+                    order.city,
+                    f"{order.total_amount:.2f}",
+                    order.payment_status,
+                    order.receipt_downloaded_at.isoformat() if order.receipt_downloaded_at else '',
+                    order.created_at.isoformat(),
+                ])
+
+        response = StreamingHttpResponse(row_generator(), content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="voltgrid-orders.csv"'
         return response
 
     def id_short(self, obj):

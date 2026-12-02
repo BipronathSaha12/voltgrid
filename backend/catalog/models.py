@@ -1,8 +1,13 @@
+from django.core.cache import cache
 from django.db import models
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from decimal import Decimal
 import os
+
+CATEGORY_LIST_CACHE_KEY = "voltgrid:catalog:categories:v1"
 
 def validate_image_file(image):
     """
@@ -66,3 +71,8 @@ class Product(models.Model):
     @property
     def in_stock(self):
         return self.stock > 0
+
+
+@receiver([post_save, post_delete], sender=Category)
+def invalidate_category_list_cache(sender, **kwargs):
+    cache.delete(CATEGORY_LIST_CACHE_KEY)

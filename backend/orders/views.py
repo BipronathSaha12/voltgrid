@@ -60,45 +60,130 @@ class CheckoutView(views.APIView):
 
         cart_items = list(cart.items.select_related('product').order_by('product_id'))
 
+        # Validate live catalog state and build totals in memory before network I/O
+        total_amount = Decimal('0.00')
+        line_items_data = []
+
+        for item in cart_items:
+            product = item.product
+            if not product or not product.is_active:
+                return Response(
+                    {"detail": "Product in cart is no longer available."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if product.stock == 0:
+                return Response(
+                    {"detail": f"Product '{product.name}' is out of stock."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if product.stock < item.quantity:
+                return Response(
+                    {"detail": f"Insufficient stock for '{product.name}'. Requested: {item.quantity}, available: {product.stock}."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            line_subtotal = product.price * item.quantity
+            total_amount += line_subtotal
+
+            line_items_data.append({
+                'product_id': product.id,
+                'product_name': product.name,
+                'unit_price': product.price,
+                'quantity': item.quantity,
+                'description': product.description,
+                'image_url': request.build_absolute_uri(product.image.url) if product.image else None,
+            })
+
+        # Build Stripe line items & execute external Stripe API OUTSIDE DB row locks
+        order_id = uuid.uuid4()
+        stripe_line_items = []
+        for ld in line_items_data:
+            item_payload = {
+                'price_data': {
+                    'currency': 'usd',
+                    'product_data': {
+                        'name': ld['product_name'],
+                        'description': (ld['description'][:200] if ld['description'] else ld['product_name']),
+                    },
+                    'unit_amount': int((ld['unit_price'] * Decimal('100')).to_integral_value()),
+                },
+                'quantity': ld['quantity'],
+            }
+            if ld['image_url'] and ld['image_url'].startswith('https://'):
+                item_payload['price_data']['product_data']['images'] = [ld['image_url']]
+            stripe_line_items.append(item_payload)
+
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+        frontend_url = settings.FRONTEND_URL.rstrip('/')
+        success_url = f"{frontend_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}"
+        cancel_url = f"{frontend_url}/payment/cancel?order_id={order_id}"
+
+        session_id = None
+        checkout_url = None
+
+        if is_stripe_simulation_allowed() and _is_placeholder_key(settings.STRIPE_SECRET_KEY):
+            logger.info(f"Simulated sandbox session generated for Order {order_id} (DEBUG=True).")
+            session_id = f"cs_test_mock_{uuid.uuid4().hex}"
+            checkout_url = f"{frontend_url}/payment/success?session_id={session_id}&simulated=true"
+        else:
+            try:
+                session = stripe.checkout.Session.create(
+                    allowed_payment_method_types=['card'],
+                    mode='payment',
+                    line_items=stripe_line_items,
+                    success_url=success_url,
+                    cancel_url=cancel_url,
+                    client_reference_id=str(order_id),
+                    customer_email=request.user.email or None,
+                    metadata={
+                        'order_id': str(order_id),
+                        'user_id': str(request.user.id),
+                    },
+                    payment_intent_data={
+                        'metadata': {
+                            'order_id': str(order_id),
+                            'user_id': str(request.user.id),
+                        }
+                    },
+                )
+                session_id = session.id
+                checkout_url = session.url
+            except Exception as e:
+                logger.error(f"Stripe Checkout Session creation failed for Order {order_id}: {e}")
+                if is_stripe_simulation_allowed():
+                    session_id = f"cs_test_mock_{uuid.uuid4().hex}"
+                    checkout_url = f"{frontend_url}/payment/success?session_id={session_id}&simulated=true"
+                else:
+                    return Response(
+                        {"detail": "Payment gateway temporarily unavailable. Please try again."},
+                        status=status.HTTP_502_BAD_GATEWAY
+                    )
+
+        # Short atomic DB transaction after external Stripe I/O completes
         with transaction.atomic():
-            # Validate inventory & calculate prices strictly from PostgreSQL
-            total_amount = Decimal('0.00')
-            line_items_data = []
+            product_ids = [ld['product_id'] for ld in line_items_data]
+            locked_products = {
+                p.id: p
+                for p in Product.objects.select_for_update().filter(id__in=product_ids, is_active=True).order_by('id')
+            }
 
-            for item in cart_items:
-                product = Product.objects.select_for_update().filter(id=item.product.id, is_active=True).first()
-                if not product:
+            for ld in line_items_data:
+                locked_product = locked_products.get(ld['product_id'])
+                if not locked_product or locked_product.stock < ld['quantity']:
+                    if session_id and not str(session_id).startswith('cs_test_mock_'):
+                        try:
+                            stripe.checkout.Session.expire(session_id)
+                        except Exception:
+                            pass
                     return Response(
-                        {"detail": "Product in cart is no longer available."},
+                        {"detail": f"Inventory changed while preparing checkout for '{ld['product_name']}'. Please review your cart."},
                         status=status.HTTP_400_BAD_REQUEST
                     )
 
-                if product.stock == 0:
-                    return Response(
-                        {"detail": f"Product '{product.name}' is out of stock."},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
-
-                if product.stock < item.quantity:
-                    return Response(
-                        {"detail": f"Insufficient stock for '{product.name}'. Requested: {item.quantity}, available: {product.stock}."},
-                        status=status.HTTP_400_BAD_REQUEST
-                    )
-
-                line_subtotal = product.price * item.quantity
-                total_amount += line_subtotal
-
-                line_items_data.append({
-                    'product': product,
-                    'product_name': product.name,
-                    'unit_price': product.price,
-                    'quantity': item.quantity,
-                    'description': product.description,
-                    'image_url': request.build_absolute_uri(product.image.url) if product.image else None,
-                })
-
-            # Create Order
             order = Order.objects.create(
+                id=order_id,
                 user=request.user,
                 full_name=shipping_data['full_name'],
                 address=shipping_data['address'],
@@ -107,85 +192,19 @@ class CheckoutView(views.APIView):
                 phone=shipping_data['phone'],
                 total_amount=total_amount,
                 payment_status=Order.STATUS_PENDING,
+                stripe_checkout_session_id=session_id,
             )
 
-            # Create OrderItem snapshots
-            for ld in line_items_data:
-                OrderItem.objects.create(
+            OrderItem.objects.bulk_create([
+                OrderItem(
                     order=order,
-                    product=ld['product'],
+                    product=locked_products[ld['product_id']],
                     product_name=ld['product_name'],
                     unit_price=ld['unit_price'],
-                    quantity=ld['quantity']
+                    quantity=ld['quantity'],
                 )
-
-            # Build Stripe line items
-            stripe_line_items = []
-            for ld in line_items_data:
-                item_payload = {
-                    'price_data': {
-                        'currency': 'usd',
-                        'product_data': {
-                            'name': ld['product_name'],
-                            'description': (ld['description'][:200] if ld['description'] else ld['product_name']),
-                        },
-                        'unit_amount': int((ld['unit_price'] * Decimal('100')).to_integral_value()),
-                    },
-                    'quantity': ld['quantity'],
-                }
-                if ld['image_url'] and ld['image_url'].startswith('https://'):
-                    item_payload['price_data']['product_data']['images'] = [ld['image_url']]
-                stripe_line_items.append(item_payload)
-
-            stripe.api_key = settings.STRIPE_SECRET_KEY
-            frontend_url = settings.FRONTEND_URL.rstrip('/')
-            success_url = f"{frontend_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}"
-            cancel_url = f"{frontend_url}/payment/cancel?order_id={order.id}"
-
-            session_id = None
-            checkout_url = None
-
-            if is_stripe_simulation_allowed() and _is_placeholder_key(settings.STRIPE_SECRET_KEY):
-                logger.info(f"Simulated sandbox session generated for Order {order.id} (DEBUG=True).")
-                session_id = f"cs_test_mock_{uuid.uuid4().hex}"
-                checkout_url = f"{frontend_url}/payment/success?session_id={session_id}&simulated=true"
-            else:
-                try:
-                    session = stripe.checkout.Session.create(
-                        allowed_payment_method_types=['card'],
-                        mode='payment',
-                        line_items=stripe_line_items,
-                        success_url=success_url,
-                        cancel_url=cancel_url,
-                        client_reference_id=str(order.id),
-                        customer_email=request.user.email or None,
-                        metadata={
-                            'order_id': str(order.id),
-                            'user_id': str(request.user.id),
-                        },
-                        payment_intent_data={
-                            'metadata': {
-                                'order_id': str(order.id),
-                                'user_id': str(request.user.id),
-                            }
-                        },
-                    )
-                    session_id = session.id
-                    checkout_url = session.url
-                except Exception as e:
-                    logger.error(f"Stripe Checkout Session creation failed for Order {order.id}: {e}")
-                    if is_stripe_simulation_allowed():
-                        session_id = f"cs_test_mock_{uuid.uuid4().hex}"
-                        checkout_url = f"{frontend_url}/payment/success?session_id={session_id}&simulated=true"
-                    else:
-                        transaction.set_rollback(True)
-                        return Response(
-                            {"detail": "Payment gateway temporarily unavailable. Please try again."},
-                            status=status.HTTP_502_BAD_GATEWAY
-                        )
-
-            order.stripe_checkout_session_id = session_id
-            order.save(update_fields=['stripe_checkout_session_id'])
+                for ld in line_items_data
+            ])
 
         return Response({
             "order_id": str(order.id),

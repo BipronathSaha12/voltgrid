@@ -5,7 +5,10 @@ import time
 import uuid
 from decimal import Decimal
 from unittest.mock import patch, MagicMock
-from django.test import override_settings
+from django.contrib.admin.sites import AdminSite
+from django.db import connection
+from django.http import StreamingHttpResponse
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -406,3 +409,65 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         self.assertEqual(pending_resp.status_code, status.HTTP_400_BAD_REQUEST)
         pending_order.refresh_from_db()
         self.assertIsNone(pending_order.receipt_downloaded_at)
+
+    @patch('orders.views.stripe.checkout.Session.create')
+    def test_stripe_session_create_runs_outside_atomic_transaction(self, mock_session_create):
+        baseline_atomic_depth = len(connection.atomic_blocks)
+        observed_depths = []
+
+        def fake_create(**kwargs):
+            observed_depths.append(len(connection.atomic_blocks))
+            mock_session = MagicMock()
+            mock_session.id = 'cs_test_no_lock_123'
+            mock_session.url = 'https://checkout.stripe.com/pay/cs_test_no_lock_123'
+            return mock_session
+
+        mock_session_create.side_effect = fake_create
+
+        self.client.force_authenticate(user=self.user1)
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=1)
+
+        response = self.client.post(self.checkout_url, self.shipping_payload)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(observed_depths, [baseline_atomic_depth])
+
+    @patch('orders.views.stripe.checkout.Session.expire')
+    @patch('orders.views.stripe.checkout.Session.create')
+    def test_checkout_aborts_and_expires_session_on_midflight_stock_loss(self, mock_create, mock_expire):
+        def deplete_stock_during_stripe(**kwargs):
+            Product.objects.filter(id=self.product.id).update(stock=0)
+            mock_session = MagicMock()
+            mock_session.id = 'cs_test_raced_123'
+            mock_session.url = 'https://checkout.stripe.com/pay/cs_test_raced_123'
+            return mock_session
+
+        mock_create.side_effect = deplete_stock_during_stripe
+
+        self.client.force_authenticate(user=self.user1)
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=1)
+
+        response = self.client.post(self.checkout_url, self.shipping_payload)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Order.objects.count(), 0)
+        mock_expire.assert_called_once_with('cs_test_raced_123')
+
+    def test_order_admin_export_csv_uses_streaming_response(self):
+        from .admin import OrderAdmin
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+            stripe_checkout_session_id='cs_csv_stream_1',
+        )
+        admin_instance = OrderAdmin(Order, AdminSite())
+        request = RequestFactory().get('/admin/orders/order/')
+        response = admin_instance.export_orders_csv(request, Order.objects.filter(id=order.id))
+
+        self.assertIsInstance(response, StreamingHttpResponse)
+        csv_body = b"".join(response.streaming_content).decode('utf-8')
+        self.assertIn(str(order.id), csv_body)
+        self.assertIn('Paid', csv_body)

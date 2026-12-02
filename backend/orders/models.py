@@ -31,6 +31,10 @@ class Order(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', '-created_at']),
+            models.Index(fields=['payment_status', '-created_at']),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(total_amount__gte=0),

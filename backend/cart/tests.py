@@ -1,4 +1,6 @@
 from decimal import Decimal
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -120,3 +122,36 @@ class CartAPITests(APITestCase):
         alice_cart = self.client.get(self.cart_url)
         self.assertEqual(alice_cart.data['total_items'], 1)
         self.assertEqual(alice_cart.data['items'][0]['id'], alice_item_id)
+
+    def test_cart_detail_constant_query_count_no_n_plus_one(self):
+        cat2 = Category.objects.create(name='Audio Gear', slug='audio-gear')
+        extra_products = [
+            Product.objects.create(
+                category=cat2,
+                name=f'Gadget {i}',
+                slug=f'gadget-{i}',
+                description='Hardware item',
+                price=Decimal('25.00'),
+                stock=20,
+                image='products/hub.jpg',
+                is_active=True,
+            )
+            for i in range(4)
+        ]
+
+        self.client.force_authenticate(user=self.user1)
+        self.client.post(self.add_item_url, {'product_id': self.product_in_stock.id, 'quantity': 1})
+
+        with CaptureQueriesContext(connection) as queries_one_item:
+            resp1 = self.client.get(self.cart_url)
+        self.assertEqual(resp1.status_code, status.HTTP_200_OK)
+
+        for p in extra_products:
+            self.client.post(self.add_item_url, {'product_id': p.id, 'quantity': 2})
+
+        with CaptureQueriesContext(connection) as queries_five_items:
+            resp5 = self.client.get(self.cart_url)
+        self.assertEqual(resp5.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(resp5.data['items']), 5)
+        self.assertLessEqual(len(queries_five_items), 3)
+        self.assertEqual(len(queries_one_item), len(queries_five_items))
