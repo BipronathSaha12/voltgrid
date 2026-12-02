@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.db.models import Q
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
@@ -49,6 +50,13 @@ class RegisterSerializer(serializers.Serializer):
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
+        identifier = (attrs.get(self.username_field) or '').strip()
+        if identifier:
+            matched_user = User.objects.filter(
+                Q(username__iexact=identifier) | Q(email__iexact=identifier)
+            ).order_by('id').first()
+            if matched_user:
+                attrs[self.username_field] = matched_user.get_username()
         data = super().validate(attrs)
         data['user'] = UserSerializer(self.user).data
         return data

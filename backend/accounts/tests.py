@@ -159,3 +159,18 @@ class AccountsAuthTests(APITestCase):
             )
             found = {row[0] for row in cursor.fetchall()}
         self.assertEqual(found, {'auth_user_upper_username_idx', 'auth_user_upper_email_idx'})
+
+    def test_login_accepts_case_insensitive_username_and_email(self):
+        for identifier in ('ExistingUser', ' existinguser ', 'EXISTING@example.com'):
+            resp = self.client.post(self.login_url, {
+                'username': identifier,
+                'password': 'ExistingPassword123!',
+            })
+            self.assertEqual(resp.status_code, status.HTTP_200_OK)
+            self.assertEqual(resp.data['user']['username'], 'existinguser')
+
+        bad_resp = self.client.post(self.login_url, {
+            'username': 'EXISTING@example.com',
+            'password': 'WrongPassword123!',
+        })
+        self.assertEqual(bad_resp.status_code, status.HTTP_401_UNAUTHORIZED)

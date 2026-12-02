@@ -1,4 +1,12 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
+export const normalizeApiBaseUrl = (rawUrl) => {
+  const trimmed = (rawUrl || 'http://localhost:8000/api').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return 'http://localhost:8000/api';
+  }
+  return trimmed.endsWith('/api') ? trimmed : `${trimmed}/api`;
+};
+
+export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 export const getBackendOrigin = () => {
   return API_BASE_URL.replace(/\/api\/?$/, '');

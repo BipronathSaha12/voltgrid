@@ -203,3 +203,45 @@ class CatalogAPITests(APITestCase):
         self.assertEqual(cfg_direct['OPTIONS']['sslmode'], 'require')
         self.assertFalse(cfg_direct['DISABLE_SERVER_SIDE_CURSORS'])
         self.assertEqual(cfg_direct['CONN_MAX_AGE'], 60)
+
+    def test_media_route_serves_files_when_debug_false_and_serve_media_files_true(self):
+        import importlib
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from django.test import Client
+        from django.urls import clear_url_caches
+        import voltgrid.urls as root_urls
+
+        tmp_media = tempfile.mkdtemp()
+        try:
+            test_file = Path(tmp_media) / 'probe-test.txt'
+            test_file.write_text('voltgrid-media-ok', encoding='utf-8')
+            with override_settings(DEBUG=False, SERVE_MEDIA_FILES=True, MEDIA_ROOT=tmp_media, MEDIA_URL='/media/'):
+                importlib.reload(root_urls)
+                clear_url_caches()
+                resp = Client().get('/media/probe-test.txt')
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(b''.join(resp.streaming_content), b'voltgrid-media-ok')
+        finally:
+            importlib.reload(root_urls)
+            clear_url_caches()
+            shutil.rmtree(tmp_media, ignore_errors=True)
+
+    def test_bootstrap_ensure_initial_store_seeded(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from voltgrid.bootstrap import ensure_initial_store_seeded
+
+        User = get_user_model()
+        Product.objects.all().delete()
+        User.objects.filter(username='customer').delete()
+
+        with patch('voltgrid.bootstrap.sys.argv', ['gunicorn']):
+            seeded_first = ensure_initial_store_seeded(product_count=20)
+            seeded_second = ensure_initial_store_seeded(product_count=20)
+
+        self.assertTrue(seeded_first)
+        self.assertFalse(seeded_second)
+        self.assertEqual(Product.objects.count(), 20)
+        self.assertTrue(User.objects.filter(username='customer', is_active=True).exists())

@@ -5,6 +5,7 @@ Django settings for VoltGrid electronics e-commerce platform.
 import os
 from pathlib import Path
 from datetime import timedelta
+from urllib.parse import urlsplit
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -176,7 +177,9 @@ STORAGES = {
 # Media files
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
-SERVE_MEDIA_FILES = env.bool('SERVE_MEDIA_FILES', default=DEBUG)
+SERVE_MEDIA_FILES = env.bool('SERVE_MEDIA_FILES', default=True)
+AUTO_SEED_EMPTY_DB = env.bool('AUTO_SEED_EMPTY_DB', default=True)
+AUTO_SEED_PRODUCT_COUNT = env.int('AUTO_SEED_PRODUCT_COUNT', default=5050)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -232,25 +235,50 @@ SIMPLE_JWT = {
     'USER_ID_CLAIM': 'user_id',
 }
 
+# Frontend URL
+FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:5173').strip().rstrip('/')
+
+
+def _normalize_origin(raw_url):
+    parsed = urlsplit((raw_url or '').strip().rstrip('/'))
+    if parsed.scheme in ('http', 'https') and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return (raw_url or '').strip().rstrip('/')
+
+
 # CORS & CSRF Origins
-CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
+_raw_cors_origins = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ])
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(
+    origin for origin in (_normalize_origin(o) for o in _raw_cors_origins) if origin
+))
+_frontend_origin = _normalize_origin(FRONTEND_URL)
+if _frontend_origin and _frontend_origin not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(_frontend_origin)
+
+CORS_ALLOWED_ORIGIN_REGEXES = env.list('CORS_ALLOWED_ORIGIN_REGEXES', default=[])
+if env.bool('CORS_ALLOW_VERCEL_PREVIEWS', default=False):
+    CORS_ALLOWED_ORIGIN_REGEXES.append(r'^https://[a-zA-Z0-9-]+\.vercel\.app$')
+
 CORS_ALLOW_CREDENTIALS = True
-CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
+_raw_csrf_origins = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    origin for origin in (_normalize_origin(o) for o in _raw_csrf_origins) if origin
+))
 RENDER_EXTERNAL_URL = os.environ.get('RENDER_EXTERNAL_URL')
-if RENDER_EXTERNAL_URL and RENDER_EXTERNAL_URL not in CSRF_TRUSTED_ORIGINS:
-    CSRF_TRUSTED_ORIGINS.append(RENDER_EXTERNAL_URL)
+if RENDER_EXTERNAL_URL:
+    _render_origin = _normalize_origin(RENDER_EXTERNAL_URL)
+    if _render_origin and _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
 
 # Stripe Configuration
 STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY', default='')
 STRIPE_SECRET_KEY = env('STRIPE_SECRET_KEY', default='')
 STRIPE_WEBHOOK_SECRET = env('STRIPE_WEBHOOK_SECRET', default='')
 STRIPE_ALLOW_SIMULATION = env.bool('STRIPE_ALLOW_SIMULATION', default=False)
-
-# Frontend URL
-FRONTEND_URL = env('FRONTEND_URL', default='http://localhost:5173')
 
 # Security Hardening Headers
 SECURE_CONTENT_TYPE_NOSNIFF = True

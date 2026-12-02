@@ -41,6 +41,7 @@ const HomePage = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -79,6 +80,7 @@ const HomePage = () => {
   // Fetch products
   const fetchProducts = useCallback(async () => {
     setIsLoading(true);
+    setFetchError(null);
     try {
       const params = {
         page: currentPage,
@@ -103,6 +105,13 @@ const HomePage = () => {
     } catch (err) {
       console.error('Failed to fetch products:', err);
       setProducts([]);
+      setTotalCount(0);
+      setTotalPages(1);
+      setFetchError(
+        !err.response
+          ? 'Unable to reach the VoltGrid catalog API. If the backend is waking up on a free tier, wait a moment and retry.'
+          : err.response?.data?.detail || 'Failed to load hardware catalog from the server.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -255,6 +264,20 @@ const HomePage = () => {
             {[...Array(8)].map((_, i) => (
               <ProductCardSkeleton key={i} />
             ))}
+          </div>
+        ) : fetchError ? (
+          <div className="bg-white border border-red-200 rounded-xl p-10 text-center space-y-3">
+            <p className="text-red-800 font-semibold text-sm">Catalog Service Unavailable</p>
+            <p className="text-slate-600 text-xs max-w-md mx-auto leading-relaxed">
+              {fetchError}
+            </p>
+            <button
+              type="button"
+              onClick={fetchProducts}
+              className="mt-2 inline-flex items-center px-4 py-2 bg-slate-900 text-white rounded text-xs font-semibold hover:bg-slate-800"
+            >
+              Retry Connection
+            </button>
           </div>
         ) : products.length > 0 ? (
           <div>
