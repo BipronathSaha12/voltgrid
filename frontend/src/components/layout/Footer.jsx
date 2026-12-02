@@ -104,11 +104,7 @@ const Footer = () => {
 
         <div className="mt-8 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
           <span>&copy; {new Date().getFullYear()} VoltGrid Systems Inc. All rights reserved.</span>
-          <div className="flex items-center space-x-4 text-[11px]">
-            <span>USD Currency</span>
-            <span aria-hidden="true">&bull;</span>
-            <span>2-Year Hardware Warranty</span>
-          </div>
+          <span className="text-[11px]">2-Year Hardware Warranty</span>
         </div>
       </div>
     </footer>
