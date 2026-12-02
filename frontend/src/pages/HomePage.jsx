@@ -151,7 +151,7 @@ const HomePage = () => {
             Precision Electronics & Daily Carry Gear
           </h1>
           <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-            Curated single-vendor inventory built for durability and performance. All orders are backed by real-time inventory locking and direct Stripe payment verification.
+            Explore wearables, ANC audio, mechanical keyboards, GaN fast chargers, and desk accessories built for everyday work and travel.
           </p>
         </div>
       </section>
