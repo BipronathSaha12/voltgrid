@@ -44,9 +44,9 @@ const Footer = () => {
 
           {/* Categories */}
           <div className="md:col-span-4 space-y-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
               Categories
-            </h3>
+            </h2>
             <ul className="space-y-2 text-xs text-slate-600">
               {CATEGORY_LINKS.map((cat) => (
                 <li key={cat.slug}>
@@ -64,9 +64,9 @@ const Footer = () => {
 
           {/* Store & Account */}
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-900">
               Storefront &amp; Account
-            </h3>
+            </h2>
             <ul className="space-y-2 text-xs text-slate-600">
               <li>
                 <Link to="/" onClick={scrollToTop} className="hover:text-slate-900 hover:underline transition-colors">

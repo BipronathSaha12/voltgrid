@@ -149,9 +149,9 @@ const ProductDetailPage = () => {
               </div>
 
               <div className="border-t border-b border-slate-100 py-4">
-                <h3 className="text-xs font-semibold text-slate-900 uppercase tracking-wider mb-2">
+                <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider mb-2">
                   Technical Specifications & Overview
-                </h3>
+                </h2>
                 <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
                   {product.description}
                 </p>

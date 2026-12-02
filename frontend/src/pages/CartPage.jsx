@@ -119,7 +119,7 @@ const CartPage = () => {
         <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-700">
           <ShoppingBag className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900">Sign in to access your persistent cart</h2>
+        <h1 className="text-xl font-bold text-slate-900">Sign in to access your persistent cart</h1>
         <p className="text-xs text-slate-600 max-w-sm mx-auto">
           VoltGrid carts and payment slip history are synchronized securely across all your devices with real-time inventory validation.
         </p>
@@ -199,9 +199,9 @@ const CartPage = () => {
                             {product.category?.name}
                           </span>
                           <Link to={`/products/${product.slug}`}>
-                            <h3 className="text-sm font-bold text-slate-900 hover:text-slate-700 line-clamp-1">
+                            <h2 className="text-sm font-bold text-slate-900 hover:text-slate-700 line-clamp-1">
                               {product.name}
-                            </h3>
+                            </h2>
                           </Link>
                           <div className="text-xs text-slate-600 font-mono mt-0.5">
                             ${parseFloat(product.price).toFixed(2)} USD

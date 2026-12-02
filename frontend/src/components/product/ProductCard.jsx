@@ -75,9 +75,9 @@ const ProductCard = ({ product }) => {
           </div>
 
           <Link to={`/products/${product.slug}`}>
-            <h3 className="font-semibold text-slate-900 text-sm hover:text-slate-700 line-clamp-1">
+            <h2 className="font-semibold text-slate-900 text-sm hover:text-slate-700 line-clamp-1">
               {product.name}
-            </h3>
+            </h2>
           </Link>
           <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
             {product.description}

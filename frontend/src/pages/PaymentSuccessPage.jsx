@@ -47,7 +47,7 @@ const PaymentSuccessPage = () => {
     return (
       <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
         <div className="w-10 h-10 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto"></div>
-        <h2 className="text-base font-bold text-slate-900">Verifying Payment Confirmation...</h2>
+        <h1 className="text-base font-bold text-slate-900">Verifying Payment Confirmation...</h1>
         <p className="text-xs text-slate-600 font-mono">Querying Stripe API and reserving inventory units</p>
       </div>
     );
@@ -59,7 +59,7 @@ const PaymentSuccessPage = () => {
         <div className="w-12 h-12 bg-red-100 text-red-700 rounded-full flex items-center justify-center mx-auto">
           <AlertCircle className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900">Payment Verification Issue</h2>
+        <h1 className="text-xl font-bold text-slate-900">Payment Verification Issue</h1>
         <p className="text-xs text-slate-600 leading-relaxed">{error}</p>
         <div className="pt-2">
           <Link
