@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, AlertCircle, Clock, ShieldCheck, Printer } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, AlertCircle, Clock, ShieldCheck, Printer, Download } from 'lucide-react';
 import { orderService } from '../services/order.service';
+import { downloadPaymentSlip } from '../utils/paymentSlip';
 
 const OrderDetailPage = () => {
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDownloadingSlip, setIsDownloadingSlip] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -74,38 +76,59 @@ const OrderDetailPage = () => {
     }
   };
 
+  const handleDownloadSlip = async () => {
+    if (!order || isDownloadingSlip) return;
+    setIsDownloadingSlip(true);
+    try {
+      await downloadPaymentSlip(order, (updatedOrder) => setOrder(updatedOrder));
+    } finally {
+      setIsDownloadingSlip(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <Link to="/orders" className="inline-flex items-center space-x-1 text-xs text-slate-600 hover:text-slate-900 mb-1">
+          <Link to="/orders" className="inline-flex items-center space-x-1 text-xs text-slate-600 hover:text-slate-900 mb-1 print:hidden">
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to All Orders</span>
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Order Invoice Snapshot
+            Order Invoice &amp; Payment Slip
           </h1>
           <p className="text-xs font-mono text-slate-600 mt-0.5">UUID: {order.id}</p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {getStatusBadge(order.payment_status)}
           <button
+            type="button"
             onClick={() => window.print()}
-            aria-label="Print order invoice"
-            className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold inline-flex items-center space-x-1"
+            aria-label="Print payment slip"
+            className="px-3 py-1.5 border border-slate-300 rounded-lg text-slate-700 hover:text-slate-900 hover:bg-slate-50 text-xs font-semibold inline-flex items-center space-x-1.5 print:hidden"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Print</span>
+            <span>Print Slip</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadSlip}
+            disabled={isDownloadingSlip}
+            aria-label="Download payment slip"
+            className="px-3 py-1.5 bg-teal-700 text-white rounded-lg hover:bg-teal-800 disabled:opacity-60 text-xs font-semibold inline-flex items-center space-x-1.5 print:hidden"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{isDownloadingSlip ? 'Saving...' : 'Download Slip'}</span>
           </button>
         </div>
       </div>
 
       {/* Main Order Card */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm divide-y divide-slate-100">
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm divide-y divide-slate-100 print:border-0 print:shadow-none">
         {/* Metadata Grid */}
-        <div className="p-6 grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs bg-slate-50/60 font-mono">
+        <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-xs bg-slate-50/60 font-mono">
           <div>
             <span className="text-slate-600 uppercase tracking-wider block mb-1">Date Created</span>
             <span className="text-slate-900 font-semibold">
@@ -113,15 +136,23 @@ const OrderDetailPage = () => {
             </span>
           </div>
           <div>
-            <span className="text-slate-600 uppercase tracking-wider block mb-1">Stripe Session ID</span>
+            <span className="text-slate-600 uppercase tracking-wider block mb-1">Payment Reference</span>
             <span className="text-slate-900 font-semibold truncate block">
-              {order.stripe_checkout_session_id || 'N/A'}
+              {order.payment_reference || order.stripe_checkout_session_id || 'N/A'}
             </span>
           </div>
           <div>
             <span className="text-slate-600 uppercase tracking-wider block mb-1">Account Holder</span>
             <span className="text-slate-900 font-semibold">
               {order.user?.username} ({order.user?.email})
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-600 uppercase tracking-wider block mb-1">Payment Slip Record</span>
+            <span className={order.receipt_downloaded_at ? 'text-teal-700 font-semibold' : 'text-slate-600'}>
+              {order.receipt_downloaded_at
+                ? `Downloaded ${new Date(order.receipt_downloaded_at).toLocaleString('en-US')}`
+                : 'Available for download'}
             </span>
           </div>
         </div>

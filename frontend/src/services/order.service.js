@@ -25,4 +25,9 @@ export const orderService = {
     const response = await api.get(`/orders/${orderId}/`);
     return response.data;
   },
+
+  async recordSlipDownload(orderId) {
+    const response = await api.post(`/orders/${orderId}/record-slip-download/`);
+    return response.data;
+  },
 };

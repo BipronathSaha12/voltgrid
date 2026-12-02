@@ -5,6 +5,31 @@ import { catalogService } from '../services/catalog.service';
 import ProductCard from '../components/product/ProductCard';
 import { ProductCardSkeleton } from '../components/common/Skeleton';
 
+const PAGE_SIZE = 12;
+
+function getPaginationRange(currentPage, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+  }
+  const pages = [1];
+  let start = Math.max(2, currentPage - 1);
+  let end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (currentPage <= 3) {
+    end = Math.min(totalPages - 1, 4);
+  } else if (currentPage >= totalPages - 2) {
+    start = Math.max(2, totalPages - 3);
+  }
+
+  if (start > 2) pages.push('ellipsis-left');
+  for (let p = start; p <= end; p += 1) {
+    pages.push(p);
+  }
+  if (end < totalPages - 1) pages.push('ellipsis-right');
+  pages.push(totalPages);
+  return pages;
+}
+
 const HomePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedCategory = searchParams.get('category') || '';
@@ -14,6 +39,7 @@ const HomePage = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageInput, setPageInput] = useState('1');
   const [isLoading, setIsLoading] = useState(true);
 
   // Filters
@@ -56,8 +82,10 @@ const HomePage = () => {
     try {
       const params = {
         page: currentPage,
-        ordering: sortBy,
       };
+      if (sortBy && sortBy !== '-created_at') {
+        params.ordering = sortBy;
+      }
       if (selectedCategory) {
         params.category = selectedCategory;
       }
@@ -71,7 +99,7 @@ const HomePage = () => {
       const data = await catalogService.getProducts(params);
       setProducts(data.results || data);
       setTotalCount(data.count ?? (data.results ? data.results.length : data.length));
-      setTotalPages(data.count ? Math.ceil(data.count / 12) : 1);
+      setTotalPages(data.count ? Math.ceil(data.count / PAGE_SIZE) : 1);
     } catch (err) {
       console.error('Failed to fetch products:', err);
       setProducts([]);
@@ -79,6 +107,24 @@ const HomePage = () => {
       setIsLoading(false);
     }
   }, [currentPage, selectedCategory, debouncedSearch, sortBy, inStockOnly]);
+
+  useEffect(() => {
+    setPageInput(String(currentPage));
+  }, [currentPage]);
+
+  const goToPage = (page) => {
+    const clamped = Math.max(1, Math.min(totalPages, page));
+    setCurrentPage(clamped);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePageJump = (e) => {
+    e.preventDefault();
+    const parsed = Number.parseInt(pageInput, 10);
+    if (!Number.isNaN(parsed)) {
+      goToPage(parsed);
+    }
+  };
 
   useEffect(() => {
     fetchProducts();
@@ -213,7 +259,9 @@ const HomePage = () => {
         ) : products.length > 0 ? (
           <div>
             <div className="text-xs text-slate-600 mb-4 font-mono">
-              Showing {products.length} of {totalCount} items
+              Showing {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString()}&ndash;
+              {((currentPage - 1) * PAGE_SIZE + products.length).toLocaleString()} of{' '}
+              {totalCount.toLocaleString()} items
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
               {products.map((product) => (
@@ -242,24 +290,75 @@ const HomePage = () => {
 
         {/* Pagination Controls */}
         {!isLoading && totalPages > 1 && (
-          <div className="mt-8 flex items-center justify-center space-x-2">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
-            >
-              Previous
-            </button>
-            <span className="text-xs font-mono text-slate-600 px-3">
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
-            >
-              Next
-            </button>
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200 pt-6">
+            <div className="text-xs font-mono text-slate-600">
+              Page {currentPage.toLocaleString()} of {totalPages.toLocaleString()} ({totalCount.toLocaleString()} total products)
+            </div>
+
+            <nav aria-label="Catalog pagination" className="flex flex-wrap items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold text-slate-700 bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+              >
+                Previous
+              </button>
+
+              {getPaginationRange(currentPage, totalPages).map((token) =>
+                typeof token === 'string' ? (
+                  <span key={token} className="px-2 py-1 text-xs font-mono text-slate-600" aria-hidden="true">
+                    &hellip;
+                  </span>
+                ) : (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() => goToPage(token)}
+                    aria-current={token === currentPage ? 'page' : undefined}
+                    className={`min-w-[34px] px-2.5 py-1.5 rounded text-xs font-mono font-semibold border transition-colors ${
+                      token === currentPage
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {token}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 rounded border border-slate-200 text-xs font-semibold text-slate-700 bg-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+              >
+                Next
+              </button>
+            </nav>
+
+            {totalPages > 7 && (
+              <form onSubmit={handlePageJump} className="flex items-center space-x-1.5 text-xs">
+                <label htmlFor="catalog-page-jump" className="text-slate-600 font-mono">
+                  Go to:
+                </label>
+                <input
+                  id="catalog-page-jump"
+                  type="number"
+                  min={1}
+                  max={totalPages}
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  className="w-16 px-2 py-1 border border-slate-300 rounded text-xs font-mono text-slate-900 bg-white"
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1 bg-slate-900 text-white rounded text-xs font-semibold hover:bg-slate-800"
+                >
+                  Go
+                </button>
+              </form>
+            )}
           </div>
         )}
       </section>
