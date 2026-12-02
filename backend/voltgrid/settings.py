@@ -2,6 +2,7 @@
 Django settings for VoltGrid electronics e-commerce platform.
 """
 
+import os
 from pathlib import Path
 from datetime import timedelta
 import environ
@@ -19,6 +20,9 @@ if env_file.exists():
 SECRET_KEY = env('SECRET_KEY', default='django-insecure-voltgrid-default-key-change-in-production')
 DEBUG = env.bool('DEBUG', default=False)
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
 # Application definition
 INSTALLED_APPS = [
@@ -78,19 +82,51 @@ TEMPLATES = [
 WSGI_APPLICATION = 'voltgrid.wsgi.application'
 
 # Database
-# Defaulting to PostgreSQL
+# Supports DATABASE_URL (Neon/Render), PostgreSQL URI in DB_HOST, or split DB_* variables.
+def _build_database_config(env_reader):
+    database_url = env_reader('DATABASE_URL', default='').strip()
+    raw_host = env_reader('DB_HOST', default='127.0.0.1').strip()
+
+    if database_url:
+        db_cfg = env_reader.db_url_config(database_url)
+    elif raw_host.startswith(('postgres://', 'postgresql://')):
+        db_cfg = env_reader.db_url_config(raw_host)
+    else:
+        db_cfg = {
+            'ENGINE': env_reader('DB_ENGINE', default='django.db.backends.postgresql'),
+            'NAME': env_reader('DB_NAME', default='voltgrid'),
+            'USER': env_reader('DB_USER', default='postgres'),
+            'PASSWORD': env_reader('DB_PASSWORD', default=''),
+            'HOST': raw_host,
+            'PORT': env_reader('DB_PORT', default='5432'),
+        }
+
+    host_value = db_cfg.get('HOST', '') or ''
+    if not db_cfg.get('PORT'):
+        db_cfg['PORT'] = env_reader('DB_PORT', default='5432')
+
+    options = dict(db_cfg.get('OPTIONS') or {})
+    explicit_sslmode = env_reader('DB_SSLMODE', default='').strip()
+    if explicit_sslmode:
+        options['sslmode'] = explicit_sslmode
+    elif 'neon.tech' in host_value and 'sslmode' not in options:
+        options['sslmode'] = 'require'
+    if options:
+        db_cfg['OPTIONS'] = options
+
+    is_pooled_neon = '-pooler.' in host_value or host_value.endswith('-pooler')
+    default_conn_max_age = 0 if is_pooled_neon else 60
+    db_cfg['CONN_MAX_AGE'] = env_reader.int('DB_CONN_MAX_AGE', default=default_conn_max_age)
+    db_cfg['CONN_HEALTH_CHECKS'] = env_reader.bool('DB_CONN_HEALTH_CHECKS', default=True)
+    db_cfg['DISABLE_SERVER_SIDE_CURSORS'] = env_reader.bool(
+        'DB_DISABLE_SERVER_SIDE_CURSORS',
+        default=is_pooled_neon,
+    )
+    return db_cfg
+
+
 DATABASES = {
-    'default': {
-        'ENGINE': env('DB_ENGINE', default='django.db.backends.postgresql'),
-        'NAME': env('DB_NAME', default='voltgrid'),
-        'USER': env('DB_USER', default='postgres'),
-        'PASSWORD': env('DB_PASSWORD', default=''),
-        'HOST': env('DB_HOST', default='127.0.0.1'),
-        'PORT': env('DB_PORT', default='5432'),
-        'CONN_MAX_AGE': env.int('DB_CONN_MAX_AGE', default=60),
-        'CONN_HEALTH_CHECKS': env.bool('DB_CONN_HEALTH_CHECKS', default=True),
-        'DISABLE_SERVER_SIDE_CURSORS': env.bool('DB_DISABLE_SERVER_SIDE_CURSORS', default=False),
-    }
+    'default': _build_database_config(env),
 }
 
 REDIS_URL = env('REDIS_URL', default='')
@@ -196,12 +232,16 @@ SIMPLE_JWT = {
     'USER_ID_CLAIM': 'user_id',
 }
 
-# CORS Configuration
+# CORS & CSRF Origins
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ])
 CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+RENDER_EXTERNAL_URL = os.environ.get('RENDER_EXTERNAL_URL')
+if RENDER_EXTERNAL_URL and RENDER_EXTERNAL_URL not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(RENDER_EXTERNAL_URL)
 
 # Stripe Configuration
 STRIPE_PUBLIC_KEY = env('STRIPE_PUBLIC_KEY', default='')

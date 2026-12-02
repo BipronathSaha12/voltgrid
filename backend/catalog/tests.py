@@ -173,3 +173,33 @@ class CatalogAPITests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(len(resp.data['results']), 1)
         self.assertEqual(resp.data['results'][0]['slug'], 'mechanical-keyboard-pro')
+
+    def test_database_config_parses_database_url_and_uri_in_db_host(self):
+        import os
+        from unittest.mock import patch
+        import environ
+        from voltgrid.settings import _build_database_config
+
+        neon_url = 'postgresql://neondb_owner:secret@ep-lab-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
+
+        with patch.dict(os.environ, {'DATABASE_URL': neon_url}, clear=True):
+            cfg = _build_database_config(environ.Env())
+        self.assertEqual(cfg['HOST'], 'ep-lab-pooler.us-east-2.aws.neon.tech')
+        self.assertEqual(cfg['NAME'], 'neondb')
+        self.assertEqual(cfg['PORT'], '5432')
+        self.assertEqual(cfg['OPTIONS']['sslmode'], 'require')
+        self.assertEqual(cfg['OPTIONS']['channel_binding'], 'require')
+        self.assertTrue(cfg['DISABLE_SERVER_SIDE_CURSORS'])
+        self.assertEqual(cfg['CONN_MAX_AGE'], 0)
+
+        with patch.dict(os.environ, {'DB_HOST': neon_url}, clear=True):
+            cfg_host_uri = _build_database_config(environ.Env())
+        self.assertEqual(cfg_host_uri['HOST'], 'ep-lab-pooler.us-east-2.aws.neon.tech')
+        self.assertEqual(cfg_host_uri['NAME'], 'neondb')
+        self.assertTrue(cfg_host_uri['DISABLE_SERVER_SIDE_CURSORS'])
+
+        with patch.dict(os.environ, {'DB_HOST': 'ep-direct.us-east-2.aws.neon.tech', 'DB_NAME': 'neondb'}, clear=True):
+            cfg_direct = _build_database_config(environ.Env())
+        self.assertEqual(cfg_direct['OPTIONS']['sslmode'], 'require')
+        self.assertFalse(cfg_direct['DISABLE_SERVER_SIDE_CURSORS'])
+        self.assertEqual(cfg_direct['CONN_MAX_AGE'], 60)
