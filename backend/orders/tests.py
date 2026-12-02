@@ -352,3 +352,57 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         list_response = self.client.get(self.orders_list_url)
         order_ids = [o['id'] for o in list_response.data.get('results', list_response.data)]
         self.assertNotIn(str(order.id), order_ids)
+
+    def test_record_slip_download_for_paid_order(self):
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+            stripe_checkout_session_id='cs_slip_paid_1',
+            stripe_payment_intent_id='pi_slip_paid_1',
+        )
+        url = reverse('order_record_slip_download', kwargs={'pk': str(order.id)})
+
+        self.client.force_authenticate(user=self.user1)
+        resp = self.client.post(url)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(resp.data['order']['receipt_downloaded_at'])
+        self.assertEqual(resp.data['order']['payment_reference'], 'pi_slip_paid_1')
+
+        order.refresh_from_db()
+        self.assertIsNotNone(order.receipt_downloaded_at)
+
+    def test_record_slip_download_rejects_unpaid_order_and_unauthorized(self):
+        paid_order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+            stripe_checkout_session_id='cs_slip_paid_2',
+        )
+        pending_order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_slip_pending_2',
+        )
+
+        # Unauthenticated rejected
+        paid_url = reverse('order_record_slip_download', kwargs={'pk': str(paid_order.id)})
+        unauth_resp = self.client.post(paid_url)
+        self.assertEqual(unauth_resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        # Cross-user IDOR returns 404
+        self.client.force_authenticate(user=self.user2)
+        idor_resp = self.client.post(paid_url)
+        self.assertEqual(idor_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+        # Owner cannot record slip for unpaid order
+        self.client.force_authenticate(user=self.user1)
+        pending_url = reverse('order_record_slip_download', kwargs={'pk': str(pending_order.id)})
+        pending_resp = self.client.post(pending_url)
+        self.assertEqual(pending_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        pending_order.refresh_from_db()
+        self.assertIsNone(pending_order.receipt_downloaded_at)

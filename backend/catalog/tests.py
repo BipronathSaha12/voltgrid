@@ -1,4 +1,6 @@
 from decimal import Decimal
+from io import StringIO
+from django.core.management import call_command
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -98,3 +100,34 @@ class CatalogAPITests(APITestCase):
         response = self.client.get(reverse('api_health'))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['status'], 'ok') if hasattr(response, 'data') else self.assertEqual(response.json()['status'], 'ok')
+
+    def test_seed_store_custom_count_and_idempotency(self):
+        out = StringIO()
+        call_command('seed_store', '--count', '30', stdout=out)
+        self.assertEqual(Product.objects.count(), 30)
+
+        call_command('seed_store', '--count', '30', stdout=StringIO())
+        self.assertEqual(Product.objects.count(), 30)
+
+    def test_pagination_deterministic_across_bulk_created_products(self):
+        bulk_items = [
+            Product(
+                category=self.category1,
+                name=f'Bulk Device {i}',
+                slug=f'bulk-device-{i}',
+                description='Precision hardware test SKU',
+                price=Decimal('99.00'),
+                stock=10,
+                image='products/test1.jpg',
+                is_active=True,
+            )
+            for i in range(15)
+        ]
+        Product.objects.bulk_create(bulk_items)
+
+        url = reverse('product-list')
+        page1 = self.client.get(url + '?page=1').data['results']
+        page2 = self.client.get(url + '?page=2').data['results']
+        slugs_p1 = {p['slug'] for p in page1}
+        slugs_p2 = {p['slug'] for p in page2}
+        self.assertEqual(len(slugs_p1.intersection(slugs_p2)), 0)

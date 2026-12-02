@@ -25,4 +25,4 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_class = ProductFilter
     search_fields = ['name', 'description', 'category__name']
     ordering_fields = ['price', 'created_at', 'name', 'stock']
-    ordering = ['-created_at']
+    ordering = ['-created_at', '-id']

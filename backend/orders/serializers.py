@@ -19,20 +19,26 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     user = UserSerializer(read_only=True)
+    payment_reference = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = (
             'id', 'user', 'full_name', 'address', 'city',
             'postal_code', 'phone', 'total_amount', 'payment_status',
-            'stripe_checkout_session_id', 'created_at', 'updated_at',
+            'stripe_checkout_session_id', 'payment_reference',
+            'receipt_downloaded_at', 'created_at', 'updated_at',
             'items'
         )
         read_only_fields = (
             'id', 'user', 'total_amount', 'payment_status',
-            'stripe_checkout_session_id', 'created_at', 'updated_at',
+            'stripe_checkout_session_id', 'payment_reference',
+            'receipt_downloaded_at', 'created_at', 'updated_at',
             'items'
         )
+
+    def get_payment_reference(self, obj):
+        return obj.stripe_payment_intent_id or None
 
 
 class CheckoutRequestSerializer(serializers.Serializer):

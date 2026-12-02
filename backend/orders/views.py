@@ -5,6 +5,7 @@ import stripe
 from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import views, generics, status, permissions
 from rest_framework.response import Response
 
@@ -397,3 +398,32 @@ class OrderDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return Order.objects.filter(user=self.request.user).prefetch_related('items__product')
+
+
+class RecordSlipDownloadView(views.APIView):
+    """
+    Records when the customer downloads their official payment slip for a paid order.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        order = get_object_or_404(
+            Order.objects.prefetch_related('items__product'),
+            id=pk,
+            user=request.user,
+        )
+        if order.payment_status != Order.STATUS_PAID:
+            return Response(
+                {"detail": "Payment slip download can only be recorded for paid orders."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        order.receipt_downloaded_at = timezone.now()
+        order.save(update_fields=['receipt_downloaded_at', 'updated_at'])
+        return Response(
+            {
+                "detail": "Payment slip download recorded.",
+                "order": OrderSerializer(order).data,
+            },
+            status=status.HTTP_200_OK,
+        )

@@ -1,29 +1,65 @@
+import csv
 from django.contrib import admin
+from django.http import HttpResponse
 from django.utils.html import format_html
 from .models import Order, OrderItem, ProcessedStripeEvent
+
+
+class SlipDownloadedFilter(admin.SimpleListFilter):
+    title = "Payment slip"
+    parameter_name = "slip_downloaded"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("yes", "Slip downloaded"),
+            ("no", "Not yet downloaded"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(receipt_downloaded_at__isnull=False)
+        if self.value() == "no":
+            return queryset.filter(receipt_downloaded_at__isnull=True)
+        return queryset
+
 
 class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
+    raw_id_fields = ('product',)
     readonly_fields = ('product', 'product_name', 'unit_price', 'quantity', 'item_subtotal')
     can_delete = False
 
     def item_subtotal(self, obj):
+        if not obj.pk:
+            return "$0.00"
         return f"${obj.subtotal:.2f}"
     item_subtotal.short_description = "Subtotal"
 
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id_short', 'user', 'full_name', 'total_display', 'status_badge', 'created_at')
-    list_filter = ('payment_status', 'created_at')
+    list_display = (
+        'id_short',
+        'user',
+        'full_name',
+        'total_display',
+        'status_badge',
+        'slip_status',
+        'created_at',
+    )
+    list_filter = ('payment_status', SlipDownloadedFilter, 'created_at')
+    list_select_related = ('user',)
+    list_per_page = 25
     search_fields = ('id', 'user__username', 'user__email', 'full_name', 'phone', 'stripe_checkout_session_id')
     readonly_fields = (
         'id', 'user', 'total_amount',
         'stripe_checkout_session_id', 'stripe_payment_intent_id',
-        'created_at', 'updated_at'
+        'receipt_downloaded_at', 'created_at', 'updated_at'
     )
     inlines = [OrderItemInline]
     ordering = ('-created_at',)
+    actions = ('export_orders_csv',)
 
     fieldsets = (
         ('Order Identification', {
@@ -36,11 +72,33 @@ class OrderAdmin(admin.ModelAdmin):
             'fields': ('stripe_checkout_session_id', 'stripe_payment_intent_id'),
             'classes': ('collapse',)
         }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
+        ('Timestamps & Receipt Audit', {
+            'fields': ('receipt_downloaded_at', 'created_at', 'updated_at'),
             'classes': ('collapse',)
         }),
     )
+
+    @admin.action(description="Export selected orders to CSV")
+    def export_orders_csv(self, request, queryset):
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="voltgrid-orders.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            'Order ID', 'Username', 'Customer Name', 'City',
+            'Total (USD)', 'Payment Status', 'Slip Downloaded At', 'Created At'
+        ])
+        for order in queryset.select_related('user'):
+            writer.writerow([
+                str(order.id),
+                order.user.username,
+                order.full_name,
+                order.city,
+                f"{order.total_amount:.2f}",
+                order.payment_status,
+                order.receipt_downloaded_at.isoformat() if order.receipt_downloaded_at else '',
+                order.created_at.isoformat(),
+            ])
+        return response
 
     def id_short(self, obj):
         return str(obj.id)[:8] + "..."
@@ -49,6 +107,14 @@ class OrderAdmin(admin.ModelAdmin):
     def total_display(self, obj):
         return f"${obj.total_amount:.2f}"
     total_display.short_description = "Total"
+
+    def slip_status(self, obj):
+        if obj.receipt_downloaded_at:
+            return format_html(
+                '<span style="background-color: #dbeafe; color: #1d4ed8; font-weight: 600; padding: 3px 8px; border-radius: 9999px; font-size: 11px;">SLIP DOWNLOADED</span>'
+            )
+        return format_html('<span style="color: #475569; font-size: 11px;">Not downloaded</span>')
+    slip_status.short_description = "Payment Slip"
 
     def status_badge(self, obj):
         if obj.payment_status == Order.STATUS_PAID:
@@ -64,8 +130,10 @@ class OrderAdmin(admin.ModelAdmin):
         )
     status_badge.short_description = "Payment Status"
 
+
 @admin.register(ProcessedStripeEvent)
 class ProcessedStripeEventAdmin(admin.ModelAdmin):
     list_display = ('event_id', 'event_type', 'processed_at')
+    list_per_page = 25
     search_fields = ('event_id', 'event_type')
     readonly_fields = ('event_id', 'event_type', 'processed_at')
