@@ -309,4 +309,4 @@ Use `--dry-run` to preview affected counts before applying changes.
 
 ## 10. License
 
-Released under the [MIT License](LICENSE).
+Released under the [MIT License]([LICENSE](https://github.com/BipronathSaha12/voltgrid/blob/main/LICENSE)).
