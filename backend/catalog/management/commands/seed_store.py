@@ -1,5 +1,9 @@
+import io
 import random
 from decimal import Decimal
+from pathlib import Path
+from PIL import Image
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
 from django.utils.text import slugify
@@ -183,25 +187,48 @@ class Command(BaseCommand):
         parser.add_argument(
             "--count",
             type=int,
-            default=5050,
-            help="Total target number of products in the catalog (default: 5050).",
+            default=20,
+            help="Total target number of products in the catalog (default: 20).",
         )
+
+    def _ensure_placeholder_image(self, item, media_products_dir):
+        from scripts.fetch_gadget_images import generate_fallback_image
+
+        target_path = media_products_dir / item["filename"]
+        if target_path.exists():
+            return False
+
+        img = generate_fallback_image(item)
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        img.thumbnail((600, 600), Image.Resampling.LANCZOS)
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=80, optimize=True)
+        target_path.write_bytes(buf.getvalue())
+        return True
 
     def handle(self, *args, **options):
-        target_count = max(0, int(options.get("count", 5050)))
+        target_count = max(0, int(options.get("count", 20)))
         self.stdout.write(self.style.NOTICE(f"Initializing VoltGrid Store Seeding (target catalog size: {target_count})..."))
 
-        # 1. Verify or trigger base product image acquisition
-        from scripts.fetch_gadget_images import GADGET_CATALOG, BACKEND_MEDIA_DIR, fetch_and_validate_product_image
-        missing_images = any(
-            not (BACKEND_MEDIA_DIR / item["filename"]).exists()
-            for item in GADGET_CATALOG
-        )
+        # 1. Verify or generate lightweight Pillow placeholder product images locally
+        from scripts.fetch_gadget_images import GADGET_CATALOG
 
-        if missing_images:
-            self.stdout.write(self.style.WARNING("Product images missing. Sourcing from web..."))
-            for item in GADGET_CATALOG:
-                fetch_and_validate_product_image(item)
+        media_products_dir = Path(settings.MEDIA_ROOT) / "products"
+        media_products_dir.mkdir(parents=True, exist_ok=True)
+
+        generated_count = 0
+        for item in GADGET_CATALOG:
+            if self._ensure_placeholder_image(item, media_products_dir):
+                generated_count += 1
+
+        if generated_count:
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Generated {generated_count} lightweight Pillow placeholder image(s) in {media_products_dir}."
+                )
+            )
         else:
             self.stdout.write(self.style.SUCCESS("All product images verified on disk."))
 

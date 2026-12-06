@@ -52,16 +52,18 @@ class OrderAdmin(admin.ModelAdmin):
         'full_name',
         'total_display',
         'status_badge',
+        'needs_manual_review',
         'slip_status',
         'created_at',
     )
-    list_filter = ('payment_status', SlipDownloadedFilter, 'created_at')
+    list_filter = ('payment_status', 'needs_manual_review', SlipDownloadedFilter, 'created_at')
     list_select_related = ('user',)
     list_per_page = 25
-    search_fields = ('id', 'user__username', 'user__email', 'full_name', 'phone', 'stripe_checkout_session_id')
+    search_fields = ('id', 'user__username', 'user__email', 'full_name', 'phone', 'stripe_checkout_session_id', 'stripe_refund_id')
     readonly_fields = (
         'id', 'user', 'total_amount',
-        'stripe_checkout_session_id', 'stripe_payment_intent_id',
+        'stripe_checkout_session_id', 'stripe_payment_intent_id', 'stripe_refund_id',
+        'needs_manual_review', 'internal_note',
         'receipt_downloaded_at', 'created_at', 'updated_at'
     )
     inlines = [OrderItemInline]
@@ -71,6 +73,9 @@ class OrderAdmin(admin.ModelAdmin):
     fieldsets = (
         ('Order Identification', {
             'fields': ('id', 'user', 'payment_status', 'total_amount')
+        }),
+        ('Oversell & Refund Audit', {
+            'fields': ('needs_manual_review', 'internal_note', 'stripe_refund_id'),
         }),
         ('Shipping Information', {
             'fields': ('full_name', 'address', 'city', 'postal_code', 'phone')
@@ -130,6 +135,18 @@ class OrderAdmin(admin.ModelAdmin):
         if obj.payment_status == Order.STATUS_PAID:
             return format_html(
                 '<span style="background-color: #dcfce7; color: #15803d; font-weight: 700; padding: 4px 10px; border-radius: 9999px; font-size: 11px;">PAID</span>'
+            )
+        elif obj.payment_status == Order.STATUS_REFUNDED:
+            return format_html(
+                '<span style="background-color: #e0e7ff; color: #3730a3; font-weight: 700; padding: 4px 10px; border-radius: 9999px; font-size: 11px;">REFUNDED (OVERSELL)</span>'
+            )
+        elif obj.payment_status == Order.STATUS_OVERSOLD_NEEDS_REFUND:
+            return format_html(
+                '<span style="background-color: #fecaca; color: #991b1b; font-weight: 700; padding: 4px 10px; border-radius: 9999px; font-size: 11px;">OVERSOLD - NEEDS REFUND</span>'
+            )
+        elif obj.payment_status == Order.STATUS_EXPIRED:
+            return format_html(
+                '<span style="background-color: #f1f5f9; color: #475569; font-weight: 700; padding: 4px 10px; border-radius: 9999px; font-size: 11px;">EXPIRED</span>'
             )
         elif obj.payment_status == Order.STATUS_FAILED:
             return format_html(

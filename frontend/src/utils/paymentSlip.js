@@ -23,8 +23,26 @@ export function buildPaymentSlipHtml(order) {
       ? 'PAYMENT COMPLETED'
       : String(order.payment_status || 'PENDING').toUpperCase();
   const isPaid = order.payment_status === 'Paid';
-  const statusBg = isPaid ? '#dcfce7' : order.payment_status === 'Failed' ? '#fee2e2' : '#fef3c7';
-  const statusFg = isPaid ? '#166534' : order.payment_status === 'Failed' ? '#991b1b' : '#92400e';
+  const isErrorState =
+    order.payment_status === 'Failed' || order.payment_status === 'Oversold Needs Refund';
+  const statusBg = isPaid
+    ? '#dcfce7'
+    : order.payment_status === 'Refunded'
+      ? '#e0e7ff'
+      : order.payment_status === 'Expired'
+        ? '#f1f5f9'
+        : isErrorState
+          ? '#fee2e2'
+          : '#fef3c7';
+  const statusFg = isPaid
+    ? '#166534'
+    : order.payment_status === 'Refunded'
+      ? '#3730a3'
+      : order.payment_status === 'Expired'
+        ? '#475569'
+        : isErrorState
+          ? '#991b1b'
+          : '#92400e';
 
   const itemsRows = (order.items || [])
     .map(

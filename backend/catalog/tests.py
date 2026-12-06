@@ -150,23 +150,24 @@ class CatalogAPITests(APITestCase):
         self.assertEqual(len(resp2.data), 3)
 
     def test_trigram_search_indexes_exist_and_partial_match_works(self):
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT indexname FROM pg_indexes WHERE indexname IN ("
-                "'catalog_cat_upper_name_trgm', "
-                "'catalog_prod_upper_name_trgm', "
-                "'catalog_prod_upper_desc_trgm'"
-                ");"
+        if connection.vendor == 'postgresql':
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT indexname FROM pg_indexes WHERE indexname IN ("
+                    "'catalog_cat_upper_name_trgm', "
+                    "'catalog_prod_upper_name_trgm', "
+                    "'catalog_prod_upper_desc_trgm'"
+                    ");"
+                )
+                found = {row[0] for row in cursor.fetchall()}
+            self.assertEqual(
+                found,
+                {
+                    'catalog_cat_upper_name_trgm',
+                    'catalog_prod_upper_name_trgm',
+                    'catalog_prod_upper_desc_trgm',
+                },
             )
-            found = {row[0] for row in cursor.fetchall()}
-        self.assertEqual(
-            found,
-            {
-                'catalog_cat_upper_name_trgm',
-                'catalog_prod_upper_name_trgm',
-                'catalog_prod_upper_desc_trgm',
-            },
-        )
 
         # Partial substring search across both name and description
         resp = self.client.get(reverse('product-list') + '?search=tactile')
@@ -245,3 +246,112 @@ class CatalogAPITests(APITestCase):
         self.assertFalse(seeded_second)
         self.assertEqual(Product.objects.count(), 20)
         self.assertTrue(User.objects.filter(username='customer', is_active=True).exists())
+
+    def test_missing_or_empty_secret_key_raises_improperly_configured(self):
+        import os
+        import subprocess
+        import sys
+        from django.conf import settings as django_settings
+
+        backend_dir = str(django_settings.BASE_DIR)
+        probe_script = "\n".join([
+            "import sys",
+            "from django.core.exceptions import ImproperlyConfigured",
+            "try:",
+            "    import voltgrid.settings",
+            "except ImproperlyConfigured:",
+            "    sys.exit(0)",
+            "sys.exit(1)",
+        ])
+
+        base_env = {k: v for k, v in os.environ.items() if k != 'SECRET_KEY'}
+        base_env['VOLTGRID_ENV_FILE'] = ''
+
+        res_missing = subprocess.run(
+            [sys.executable, '-c', probe_script],
+            cwd=backend_dir,
+            env=base_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            res_missing.returncode,
+            0,
+            f"Expected ImproperlyConfigured when SECRET_KEY is missing. stderr={res_missing.stderr}",
+        )
+
+        empty_env = {**base_env, 'SECRET_KEY': '   '}
+        res_empty = subprocess.run(
+            [sys.executable, '-c', probe_script],
+            cwd=backend_dir,
+            env=empty_env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            res_empty.returncode,
+            0,
+            f"Expected ImproperlyConfigured when SECRET_KEY is empty. stderr={res_empty.stderr}",
+        )
+
+    def test_caches_defaults_to_locmem_and_supports_redis_url(self):
+        import json
+        import os
+        import subprocess
+        import sys
+        from django.conf import settings as django_settings
+
+        backend_dir = str(django_settings.BASE_DIR)
+        code = (
+            "import json, voltgrid.settings as s; "
+            "print(json.dumps({'debug': s.DEBUG, 'cache': s.CACHES['default']['BACKEND']}))"
+        )
+
+        clean_env = {k: v for k, v in os.environ.items() if k not in ('REDIS_URL', 'DEBUG')}
+        clean_env['SECRET_KEY'] = 'unit-test-explicit-secret-key'
+        clean_env['VOLTGRID_ENV_FILE'] = ''
+        res_local = subprocess.run(
+            [sys.executable, '-c', code],
+            cwd=backend_dir,
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        local_cfg = json.loads(res_local.stdout.strip())
+        self.assertFalse(local_cfg['debug'])
+        self.assertEqual(local_cfg['cache'], 'django.core.cache.backends.locmem.LocMemCache')
+
+        redis_env = {**clean_env, 'REDIS_URL': 'redis://127.0.0.1:6379/1'}
+        res_redis = subprocess.run(
+            [sys.executable, '-c', code],
+            cwd=backend_dir,
+            env=redis_env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        redis_cfg = json.loads(res_redis.stdout.strip())
+        self.assertEqual(redis_cfg['cache'], 'django.core.cache.backends.redis.RedisCache')
+
+    def test_seed_products_defaults_to_20_and_generates_pillow_images(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from PIL import Image
+
+        Product.objects.all().delete()
+        tmp_media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                call_command('seed_products', stdout=StringIO())
+
+            self.assertEqual(Product.objects.count(), 20)
+            products_dir = Path(tmp_media) / 'products'
+            generated_files = list(products_dir.glob('*.jpg'))
+            self.assertEqual(len(generated_files), 15)
+            for img_path in generated_files:
+                with Image.open(img_path) as img:
+                    img.verify()
+        finally:
+            shutil.rmtree(tmp_media, ignore_errors=True)

@@ -36,6 +36,27 @@ const OrderHistoryPage = () => {
             Paid
           </span>
         );
+      case 'Refunded':
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+            <AlertCircle className="w-3 h-3 mr-1" />
+            Refunded
+          </span>
+        );
+      case 'Oversold Needs Refund':
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">
+            <AlertCircle className="w-3 h-3 mr-1" />
+            Refund Pending
+          </span>
+        );
+      case 'Expired':
+        return (
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+            <Clock className="w-3 h-3 mr-1" />
+            Expired
+          </span>
+        );
       case 'Failed':
         return (
           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">

@@ -289,19 +289,30 @@ class StripeWebhookView(views.APIView):
                 if event_type.startswith('checkout.session.'):
                     session_id = obj.get('id')
                     if session_id:
-                        order = Order.objects.filter(stripe_checkout_session_id=session_id).first()
+                        order = Order.objects.select_for_update().filter(
+                            stripe_checkout_session_id=session_id
+                        ).first()
                 else:
                     payment_intent_id = obj.get('id')
                     if payment_intent_id:
-                        order = Order.objects.filter(stripe_payment_intent_id=payment_intent_id).first()
+                        order = Order.objects.select_for_update().filter(
+                            stripe_payment_intent_id=payment_intent_id
+                        ).first()
 
                 if not order and metadata.get('order_id'):
-                    order = Order.objects.filter(id=metadata['order_id']).first()
+                    order = Order.objects.select_for_update().filter(
+                        id=metadata['order_id']
+                    ).first()
 
                 if order and order.payment_status == Order.STATUS_PENDING:
-                    order.payment_status = Order.STATUS_FAILED
-                    order.save(update_fields=['payment_status', 'updated_at'])
-                    logger.info(f"Order {order.id} marked as FAILED due to {event_type}.")
+                    if event_type == 'checkout.session.expired':
+                        order.payment_status = Order.STATUS_EXPIRED
+                        order.save(update_fields=['payment_status', 'updated_at'])
+                        logger.info(f"Order {order.id} marked as EXPIRED due to {event_type}.")
+                    else:
+                        order.payment_status = Order.STATUS_FAILED
+                        order.save(update_fields=['payment_status', 'updated_at'])
+                        logger.info(f"Order {order.id} marked as FAILED due to {event_type}.")
 
         return Response({"status": "success"}, status=status.HTTP_200_OK)
 
@@ -325,6 +336,20 @@ class VerifySessionView(views.APIView):
                 "detail": "Order verified as Paid.",
                 "order": OrderSerializer(order).data
             }, status=status.HTTP_200_OK)
+
+        if order.payment_status in (
+            Order.STATUS_REFUNDED,
+            Order.STATUS_OVERSOLD_NEEDS_REFUND,
+        ):
+            detail = (
+                "An item went out of stock during payment; a full Stripe refund has been issued."
+                if order.payment_status == Order.STATUS_REFUNDED
+                else "An item went out of stock during payment; your order has been flagged for an immediate manual refund."
+            )
+            return Response({
+                "detail": detail,
+                "order": OrderSerializer(order).data,
+            }, status=status.HTTP_409_CONFLICT)
 
         is_paid = False
         payment_intent_id = None
@@ -364,6 +389,20 @@ class VerifySessionView(views.APIView):
                 return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
             order.refresh_from_db()
+            if order.payment_status in (
+                Order.STATUS_REFUNDED,
+                Order.STATUS_OVERSOLD_NEEDS_REFUND,
+            ):
+                detail = (
+                    "An item went out of stock during payment; a full Stripe refund has been issued."
+                    if order.payment_status == Order.STATUS_REFUNDED
+                    else "An item went out of stock during payment; your order has been flagged for an immediate manual refund."
+                )
+                return Response({
+                    "detail": detail,
+                    "order": OrderSerializer(order).data,
+                }, status=status.HTTP_409_CONFLICT)
+
             return Response({
                 "detail": "Order payment verified and fulfilled.",
                 "order": OrderSerializer(order).data

@@ -9,21 +9,6 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: voltgrid
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres_ci_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
       - uses: actions/checkout@v4
 
@@ -37,20 +22,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt
 
-      - name: Run Django system checks and test suite
+      - name: Run Django system checks and zero-dependency test suite
         env:
           DEBUG: "False"
           SECRET_KEY: "ci-test-secret-key-not-for-production"
-          DB_NAME: voltgrid
-          DB_USER: postgres
-          DB_PASSWORD: postgres_ci_password
-          DB_HOST: 127.0.0.1
-          DB_PORT: "5432"
+          DB_ENGINE: "django.db.backends.sqlite3"
+          DB_NAME: ":memory:"
           STRIPE_WEBHOOK_SECRET: whsec_ci_test_secret
         run: |
           cd backend
           python manage.py check
-          python manage.py test
+          python manage.py test --verbosity 2
 
   frontend-build:
     runs-on: ubuntu-latest

@@ -97,6 +97,30 @@ const CartPage = () => {
         </span>
       );
     }
+    if (status === 'Refunded') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+          <AlertCircle className="w-3 h-3 mr-1 text-indigo-700" />
+          Refunded (Oversell)
+        </span>
+      );
+    }
+    if (status === 'Oversold Needs Refund') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-800 border border-red-200">
+          <AlertCircle className="w-3 h-3 mr-1 text-red-700" />
+          Refund Pending Review
+        </span>
+      );
+    }
+    if (status === 'Expired') {
+      return (
+        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+          <Clock className="w-3 h-3 mr-1 text-slate-600" />
+          Session Expired
+        </span>
+      );
+    }
     if (status === 'Failed') {
       return (
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-800 border border-red-200">

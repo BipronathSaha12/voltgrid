@@ -3,9 +3,11 @@ Django settings for VoltGrid electronics e-commerce platform.
 """
 
 import os
+import sys
 from pathlib import Path
 from datetime import timedelta
 from urllib.parse import urlsplit
+from django.core.exceptions import ImproperlyConfigured
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -14,12 +16,18 @@ env = environ.Env(
     DEBUG=(bool, False)
 )
 
-env_file = BASE_DIR / '.env'
-if env_file.exists():
+_env_override = os.getenv('VOLTGRID_ENV_FILE')
+env_file = Path(_env_override) if _env_override else (BASE_DIR / '.env')
+if _env_override != '' and env_file.is_file():
     env.read_env(env_file)
 
-SECRET_KEY = env('SECRET_KEY', default='django-insecure-voltgrid-default-key-change-in-production')
-DEBUG = env.bool('DEBUG', default=False)
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "The SECRET_KEY environment variable is required and must not be empty."
+    )
+
+DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
@@ -83,22 +91,45 @@ TEMPLATES = [
 WSGI_APPLICATION = 'voltgrid.wsgi.application'
 
 # Database
-# Supports DATABASE_URL (Neon/Render), PostgreSQL URI in DB_HOST, or split DB_* variables.
+# Supports SQLite (local zero-dependency default), DATABASE_URL (Neon/Render),
+# PostgreSQL URI in DB_HOST, or split DB_* variables.
 def _build_database_config(env_reader):
     database_url = env_reader('DATABASE_URL', default='').strip()
-    raw_host = env_reader('DB_HOST', default='127.0.0.1').strip()
+    raw_host = env_reader('DB_HOST', default='').strip()
 
     if database_url:
         db_cfg = env_reader.db_url_config(database_url)
     elif raw_host.startswith(('postgres://', 'postgresql://')):
         db_cfg = env_reader.db_url_config(raw_host)
     else:
+        explicit_engine = env_reader('DB_ENGINE', default='').strip()
+        if not explicit_engine:
+            has_pg_hints = any([
+                raw_host,
+                env_reader('DB_USER', default='').strip(),
+                env_reader('DB_PASSWORD', default='').strip(),
+            ])
+            explicit_engine = (
+                'django.db.backends.postgresql'
+                if has_pg_hints
+                else 'django.db.backends.sqlite3'
+            )
+
+        if explicit_engine == 'django.db.backends.sqlite3':
+            raw_name = env_reader('DB_NAME', default=str(BASE_DIR / 'db.sqlite3')).strip()
+            if raw_name != ':memory:' and not Path(raw_name).is_absolute():
+                raw_name = str(BASE_DIR / raw_name)
+            return {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': raw_name,
+            }
+
         db_cfg = {
-            'ENGINE': env_reader('DB_ENGINE', default='django.db.backends.postgresql'),
+            'ENGINE': explicit_engine,
             'NAME': env_reader('DB_NAME', default='voltgrid'),
             'USER': env_reader('DB_USER', default='postgres'),
             'PASSWORD': env_reader('DB_PASSWORD', default=''),
-            'HOST': raw_host,
+            'HOST': raw_host or '127.0.0.1',
             'PORT': env_reader('DB_PORT', default='5432'),
         }
 
@@ -130,7 +161,7 @@ DATABASES = {
     'default': _build_database_config(env),
 }
 
-REDIS_URL = env('REDIS_URL', default='')
+REDIS_URL = os.getenv('REDIS_URL', '').strip()
 CACHES = {
     'default': (
         {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL}
@@ -179,7 +210,7 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 SERVE_MEDIA_FILES = env.bool('SERVE_MEDIA_FILES', default=True)
 AUTO_SEED_EMPTY_DB = env.bool('AUTO_SEED_EMPTY_DB', default=True)
-AUTO_SEED_PRODUCT_COUNT = env.int('AUTO_SEED_PRODUCT_COUNT', default=5050)
+AUTO_SEED_PRODUCT_COUNT = env.int('AUTO_SEED_PRODUCT_COUNT', default=20)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -215,11 +246,10 @@ DRF_NUM_PROXIES = env.int('DRF_NUM_PROXIES', default=0)
 if DRF_NUM_PROXIES > 0:
     REST_FRAMEWORK['NUM_PROXIES'] = DRF_NUM_PROXIES
 
-import sys
 if 'test' in sys.argv:
-    # Disable throttles and shared caching in automated test suites
+    # Disable throttles and ensure isolated in-memory caching in automated test suites
     REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []
-    CACHES['default'] = {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}
+    CACHES['default'] = {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'voltgrid-test'}
 
 # SimpleJWT configuration
 SIMPLE_JWT = {
@@ -290,9 +320,9 @@ USE_X_FORWARDED_HOST = env.bool('USE_X_FORWARDED_HOST', default=False)
 
 if not DEBUG and 'test' not in sys.argv:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=True)
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = env.bool('SECURE_SSL_REDIRECT', default=bool(RENDER_EXTERNAL_HOSTNAME))
+    SESSION_COOKIE_SECURE = env.bool('SESSION_COOKIE_SECURE', default=SECURE_SSL_REDIRECT)
+    CSRF_COOKIE_SECURE = env.bool('CSRF_COOKIE_SECURE', default=SECURE_SSL_REDIRECT)
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 

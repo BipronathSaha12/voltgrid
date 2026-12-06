@@ -11,6 +11,8 @@ frontend/.env.*.local
 # Python
 backend/venv/
 backend/staticfiles/
+media/
+backend/media/
 venv/
 ENV/
 env/

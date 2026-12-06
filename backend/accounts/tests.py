@@ -153,10 +153,16 @@ class AccountsAuthTests(APITestCase):
 
     def test_case_insensitive_user_functional_indexes_exist(self):
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT indexname FROM pg_indexes WHERE tablename = 'auth_user' "
-                "AND indexname IN ('auth_user_upper_username_idx', 'auth_user_upper_email_idx');"
-            )
+            if connection.vendor == 'postgresql':
+                cursor.execute(
+                    "SELECT indexname FROM pg_indexes WHERE tablename = 'auth_user' "
+                    "AND indexname IN ('auth_user_upper_username_idx', 'auth_user_upper_email_idx');"
+                )
+            else:
+                cursor.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'auth_user' "
+                    "AND name IN ('auth_user_upper_username_idx', 'auth_user_upper_email_idx');"
+                )
             found = {row[0] for row in cursor.fetchall()}
         self.assertEqual(found, {'auth_user_upper_username_idx', 'auth_user_upper_email_idx'})
 

@@ -7,11 +7,17 @@ class Order(models.Model):
     STATUS_PENDING = 'Pending'
     STATUS_PAID = 'Paid'
     STATUS_FAILED = 'Failed'
+    STATUS_EXPIRED = 'Expired'
+    STATUS_REFUNDED = 'Refunded'
+    STATUS_OVERSOLD_NEEDS_REFUND = 'Oversold Needs Refund'
 
     PAYMENT_STATUS_CHOICES = [
         (STATUS_PENDING, 'Pending'),
         (STATUS_PAID, 'Paid'),
         (STATUS_FAILED, 'Failed'),
+        (STATUS_EXPIRED, 'Expired'),
+        (STATUS_REFUNDED, 'Refunded'),
+        (STATUS_OVERSOLD_NEEDS_REFUND, 'Oversold - Needs Refund'),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -22,9 +28,12 @@ class Order(models.Model):
     postal_code = models.CharField(max_length=20)
     phone = models.CharField(max_length=30)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
-    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default=STATUS_PENDING)
+    payment_status = models.CharField(max_length=32, choices=PAYMENT_STATUS_CHOICES, default=STATUS_PENDING)
     stripe_checkout_session_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
     stripe_payment_intent_id = models.CharField(max_length=255, null=True, blank=True)
+    stripe_refund_id = models.CharField(max_length=255, null=True, blank=True)
+    needs_manual_review = models.BooleanField(default=False, db_index=True)
+    internal_note = models.TextField(blank=True, default='')
     receipt_downloaded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

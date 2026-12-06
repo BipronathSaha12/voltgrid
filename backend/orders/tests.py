@@ -242,7 +242,7 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         self.assertEqual(self.product.stock, 8)
 
     @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
-    def test_webhook_session_expired_marks_failed_without_stock_loss(self):
+    def test_webhook_session_expired_marks_expired_without_stock_loss(self):
         order = Order.objects.create(
             user=self.user1,
             **self.shipping_payload,
@@ -269,8 +269,262 @@ class OrdersCheckoutAndStripeTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         order.refresh_from_db()
         self.product.refresh_from_db()
-        self.assertEqual(order.payment_status, Order.STATUS_FAILED)
+        self.assertEqual(order.payment_status, Order.STATUS_EXPIRED)
         self.assertEqual(self.product.stock, 10)
+
+        # Duplicate expired event is idempotent
+        dup_resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header
+        )
+        self.assertEqual(dup_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(dup_resp.data['status'], 'duplicate_ignored')
+
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_webhook_session_expired_does_not_override_paid_order(self):
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PAID,
+            stripe_checkout_session_id='cs_already_paid_001',
+        )
+        event_payload = {
+            'id': 'evt_expired_paid_001',
+            'type': 'checkout.session.expired',
+            'data': {'object': {'id': 'cs_already_paid_001'}},
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+
+        resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_PAID)
+
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_webhook_payment_intent_failed_marks_failed(self):
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_pi_failed_001',
+            stripe_payment_intent_id='pi_failed_001',
+        )
+        event_payload = {
+            'id': 'evt_pi_failed_001',
+            'type': 'payment_intent.payment_failed',
+            'data': {'object': {'id': 'pi_failed_001', 'metadata': {'order_id': str(order.id)}}},
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+
+        resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_FAILED)
+
+    @patch('orders.services.stripe.Refund.create')
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_oversell_stock_underflow_issues_automatic_refund_and_preserves_stock_and_cart(self, mock_refund_create):
+        """
+        If another customer purchases the last units while a second customer pays,
+        fulfillment must NOT clamp stock to 0 or mark Paid; it must preserve all stock,
+        keep the cart intact, mark the order Refunded, and call stripe.Refund.create.
+        """
+        mock_refund_create.return_value = {'id': 're_oversell_123'}
+
+        product_two = Product.objects.create(
+            category=self.category,
+            name='Limited Edition Dock',
+            slug='limited-edition-dock',
+            description='Last unit dock',
+            price=Decimal('100.00'),
+            stock=1,
+            image='products/dock.jpg',
+            is_active=True,
+        )
+        self.product.stock = 5
+        self.product.save(update_fields=['stock'])
+
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=2)
+        CartItem.objects.create(cart=cart, product=product_two, quantity=2)
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('290.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_oversell_001',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=2,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=product_two,
+            product_name=product_two.name,
+            unit_price=product_two.price,
+            quantity=2,  # Only 1 left in stock!
+        )
+
+        event_payload = {
+            'id': 'evt_oversell_001',
+            'type': 'checkout.session.completed',
+            'data': {
+                'object': {
+                    'id': 'cs_oversell_001',
+                    'payment_intent': 'pi_oversell_001',
+                    'payment_status': 'paid',
+                    'amount_total': 29000,
+                    'currency': 'usd',
+                }
+            },
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+
+        resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        product_two.refresh_from_db()
+
+        self.assertEqual(order.payment_status, Order.STATUS_REFUNDED)
+        self.assertEqual(order.stripe_payment_intent_id, 'pi_oversell_001')
+        self.assertEqual(order.stripe_refund_id, 're_oversell_123')
+        self.assertIn('Limited Edition Dock', order.internal_note)
+        self.assertEqual(self.product.stock, 5)
+        self.assertEqual(product_two.stock, 1)
+        self.assertEqual(CartItem.objects.filter(cart=cart).count(), 2)
+
+        mock_refund_create.assert_called_once_with(
+            payment_intent='pi_oversell_001',
+            idempotency_key=f'oversell-refund-{order.id}',
+        )
+
+        # Calling fulfill_paid_order again must be idempotent and not issue a duplicate refund
+        fulfill_paid_order('cs_oversell_001', 'pi_oversell_001', amount_total=29000, currency='usd')
+        self.assertEqual(mock_refund_create.call_count, 1)
+
+    @patch('orders.services.stripe.Refund.create')
+    @override_settings(STRIPE_WEBHOOK_SECRET='whsec_test_secret_value')
+    def test_oversell_refund_api_failure_marks_oversold_needs_refund_flag(self, mock_refund_create):
+        import stripe as stripe_lib
+
+        mock_refund_create.side_effect = stripe_lib.error.APIConnectionError("Stripe network error")
+
+        self.product.stock = 0
+        self.product.save(update_fields=['stock'])
+
+        cart, _ = Cart.objects.get_or_create(user=self.user1)
+        CartItem.objects.create(cart=cart, product=self.product, quantity=1)
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_oversell_fail_001',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=1,
+        )
+
+        event_payload = {
+            'id': 'evt_oversell_fail_001',
+            'type': 'checkout.session.completed',
+            'data': {
+                'object': {
+                    'id': 'cs_oversell_fail_001',
+                    'payment_intent': 'pi_oversell_fail_001',
+                    'payment_status': 'paid',
+                    'amount_total': 4500,
+                    'currency': 'usd',
+                }
+            },
+        }
+        body_bytes = json.dumps(event_payload).encode('utf-8')
+        sig_header = generate_stripe_signature(body_bytes, 'whsec_test_secret_value')
+
+        resp = self.client.post(
+            self.webhook_url,
+            data=body_bytes,
+            content_type='application/json',
+            HTTP_STRIPE_SIGNATURE=sig_header,
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.STATUS_OVERSOLD_NEEDS_REFUND)
+        self.assertTrue(order.needs_manual_review)
+        self.assertIn('Automatic Stripe refund failed', order.internal_note)
+        self.assertEqual(self.product.stock, 0)
+        self.assertEqual(CartItem.objects.filter(cart=cart).count(), 1)
+        self.assertTrue(ProcessedStripeEvent.objects.filter(event_id='evt_oversell_fail_001').exists())
+
+    @patch('orders.services.stripe.Refund.create')
+    @patch('orders.views.stripe.checkout.Session.retrieve')
+    def test_verify_session_returns_409_when_oversold_triggers_refund(self, mock_retrieve, mock_refund_create):
+        mock_session = MagicMock()
+        mock_session.payment_status = 'paid'
+        mock_session.payment_intent = 'pi_verify_oversell_1'
+        mock_session.amount_total = 4500
+        mock_session.currency = 'usd'
+        mock_retrieve.return_value = mock_session
+        mock_refund_create.return_value = {'id': 're_verify_oversell_1'}
+
+        self.product.stock = 0
+        self.product.save(update_fields=['stock'])
+
+        order = Order.objects.create(
+            user=self.user1,
+            **self.shipping_payload,
+            total_amount=Decimal('45.00'),
+            payment_status=Order.STATUS_PENDING,
+            stripe_checkout_session_id='cs_verify_oversell_1',
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=1,
+        )
+
+        self.client.force_authenticate(user=self.user1)
+        resp = self.client.post(self.verify_url, {'session_id': 'cs_verify_oversell_1'})
+        self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(resp.data['order']['payment_status'], Order.STATUS_REFUNDED)
 
     @patch('orders.views.stripe.checkout.Session.retrieve')
     def test_verify_session_endpoint_fulfills_order(self, mock_retrieve):

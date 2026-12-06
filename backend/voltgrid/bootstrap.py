@@ -26,7 +26,7 @@ def ensure_initial_store_seeded(product_count=None):
     from catalog.models import Product
 
     User = get_user_model()
-    target_count = int(product_count or getattr(settings, 'AUTO_SEED_PRODUCT_COUNT', 5050))
+    target_count = int(product_count or getattr(settings, 'AUTO_SEED_PRODUCT_COUNT', 20))
     lock_acquired = False
 
     try:

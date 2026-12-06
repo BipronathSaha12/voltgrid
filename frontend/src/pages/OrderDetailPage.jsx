@@ -59,6 +59,27 @@ const OrderDetailPage = () => {
             PAID & VERIFIED
           </span>
         );
+      case 'Refunded':
+        return (
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+            <AlertCircle className="w-3.5 h-3.5 mr-1 text-indigo-600" />
+            REFUNDED (OVERSELL)
+          </span>
+        );
+      case 'Oversold Needs Refund':
+        return (
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-800 border border-red-200">
+            <AlertCircle className="w-3.5 h-3.5 mr-1 text-red-600" />
+            REFUND PENDING REVIEW
+          </span>
+        );
+      case 'Expired':
+        return (
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
+            <Clock className="w-3.5 h-3.5 mr-1 text-slate-600" />
+            SESSION EXPIRED
+          </span>
+        );
       case 'Failed':
         return (
           <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-800 border border-red-200">
