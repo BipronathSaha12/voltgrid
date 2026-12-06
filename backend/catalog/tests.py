@@ -230,6 +230,9 @@ class CatalogAPITests(APITestCase):
             shutil.rmtree(tmp_media, ignore_errors=True)
 
     def test_bootstrap_ensure_initial_store_seeded(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
         from unittest.mock import patch
         from django.contrib.auth import get_user_model
         from voltgrid.bootstrap import ensure_initial_store_seeded
@@ -238,14 +241,25 @@ class CatalogAPITests(APITestCase):
         Product.objects.all().delete()
         User.objects.filter(username='customer').delete()
 
-        with patch('voltgrid.bootstrap.sys.argv', ['gunicorn']):
-            seeded_first = ensure_initial_store_seeded(product_count=20)
-            seeded_second = ensure_initial_store_seeded(product_count=20)
+        tmp_media = tempfile.mkdtemp()
+        try:
+            with override_settings(MEDIA_ROOT=tmp_media, SERVE_MEDIA_FILES=True):
+                with patch('voltgrid.bootstrap.sys.argv', ['gunicorn']):
+                    seeded_first = ensure_initial_store_seeded(product_count=20)
+                    seeded_second = ensure_initial_store_seeded(product_count=20)
 
-        self.assertTrue(seeded_first)
-        self.assertFalse(seeded_second)
-        self.assertEqual(Product.objects.count(), 20)
-        self.assertTrue(User.objects.filter(username='customer', is_active=True).exists())
+                    # Even when DB is already seeded, missing media files are regenerated
+                    shutil.rmtree(Path(tmp_media) / 'products')
+                    seeded_third = ensure_initial_store_seeded(product_count=20)
+
+                self.assertTrue(seeded_first)
+                self.assertFalse(seeded_second)
+                self.assertFalse(seeded_third)
+                self.assertEqual(Product.objects.count(), 20)
+                self.assertTrue(User.objects.filter(username='customer', is_active=True).exists())
+                self.assertEqual(len(list((Path(tmp_media) / 'products').glob('*.jpg'))), 15)
+        finally:
+            shutil.rmtree(tmp_media, ignore_errors=True)
 
     def test_missing_or_empty_secret_key_raises_improperly_configured(self):
         import os

@@ -16,7 +16,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { orderService } from '../services/order.service';
-import { getProductImageUrl } from '../utils/url';
+import { getProductImageUrl, getFallbackProductImageUrl } from '../utils/url';
 import { downloadPaymentSlip, printOrderPaymentSlip } from '../utils/paymentSlip';
 
 const CartPage = () => {
@@ -215,7 +215,7 @@ const CartPage = () => {
                           className="w-16 h-16 sm:w-20 sm:h-20 object-cover rounded-lg border border-slate-200 flex-shrink-0"
                           onError={(e) => {
                             e.target.onerror = null;
-                            e.target.src = `/assets/products/${product.slug}.jpg`;
+                            e.target.src = getFallbackProductImageUrl(product);
                           }}
                         />
                         <div>

@@ -180,6 +180,36 @@ HARDWARE_FINISHES = (
 )
 
 
+def ensure_placeholder_images(media_root=None):
+    """
+    Ensures all 15 base product images exist in MEDIA_ROOT/products/, generating
+    lightweight Pillow JPEG placeholders locally for any missing files.
+    """
+    from scripts.fetch_gadget_images import GADGET_CATALOG, generate_fallback_image
+
+    root = Path(media_root or settings.MEDIA_ROOT)
+    media_products_dir = root / "products"
+    media_products_dir.mkdir(parents=True, exist_ok=True)
+
+    generated_count = 0
+    for item in GADGET_CATALOG:
+        target_path = media_products_dir / item["filename"]
+        if target_path.exists():
+            continue
+
+        img = generate_fallback_image(item)
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        img.thumbnail((600, 600), Image.Resampling.LANCZOS)
+
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=80, optimize=True)
+        target_path.write_bytes(buf.getvalue())
+        generated_count += 1
+
+    return generated_count, media_products_dir
+
+
 class Command(BaseCommand):
     help = "Seeds VoltGrid store with categories, verified gadget products, images, and test accounts."
 
@@ -191,23 +221,6 @@ class Command(BaseCommand):
             help="Total target number of products in the catalog (default: 20).",
         )
 
-    def _ensure_placeholder_image(self, item, media_products_dir):
-        from scripts.fetch_gadget_images import generate_fallback_image
-
-        target_path = media_products_dir / item["filename"]
-        if target_path.exists():
-            return False
-
-        img = generate_fallback_image(item)
-        if img.mode != "RGB":
-            img = img.convert("RGB")
-        img.thumbnail((600, 600), Image.Resampling.LANCZOS)
-
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=80, optimize=True)
-        target_path.write_bytes(buf.getvalue())
-        return True
-
     def handle(self, *args, **options):
         target_count = max(0, int(options.get("count", 20)))
         self.stdout.write(self.style.NOTICE(f"Initializing VoltGrid Store Seeding (target catalog size: {target_count})..."))
@@ -215,13 +228,7 @@ class Command(BaseCommand):
         # 1. Verify or generate lightweight Pillow placeholder product images locally
         from scripts.fetch_gadget_images import GADGET_CATALOG
 
-        media_products_dir = Path(settings.MEDIA_ROOT) / "products"
-        media_products_dir.mkdir(parents=True, exist_ok=True)
-
-        generated_count = 0
-        for item in GADGET_CATALOG:
-            if self._ensure_placeholder_image(item, media_products_dir):
-                generated_count += 1
+        generated_count, media_products_dir = ensure_placeholder_images()
 
         if generated_count:
             self.stdout.write(

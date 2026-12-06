@@ -16,6 +16,19 @@ export const getAdminUrl = () => {
   return `${getBackendOrigin()}/admin/`;
 };
 
+export const getFallbackProductImageUrl = (product) => {
+  if (!product) return '';
+  const raw = product.image || product.image_url || '';
+  if (raw) {
+    const cleanPath = raw.split('?')[0].split('#')[0];
+    const filename = cleanPath.substring(cleanPath.lastIndexOf('/') + 1);
+    if (filename) {
+      return `/assets/products/${filename}`;
+    }
+  }
+  return product.slug ? `/assets/products/${product.slug}.jpg` : '';
+};
+
 export const getProductImageUrl = (product) => {
   if (!product) return '';
   if (product.image_url) return product.image_url;
@@ -25,5 +38,5 @@ export const getProductImageUrl = (product) => {
     }
     return `${getBackendOrigin()}${product.image}`;
   }
-  return `/assets/products/${product.slug}.jpg`;
+  return getFallbackProductImageUrl(product);
 };

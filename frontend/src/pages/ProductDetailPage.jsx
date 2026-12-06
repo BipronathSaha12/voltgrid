@@ -6,7 +6,7 @@ import StockBadge from '../components/product/StockBadge';
 import { ProductDetailSkeleton } from '../components/common/Skeleton';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { getProductImageUrl } from '../utils/url';
+import { getProductImageUrl, getFallbackProductImageUrl } from '../utils/url';
 
 const ProductDetailPage = () => {
   const { slug } = useParams();
@@ -112,7 +112,7 @@ const ProductDetailPage = () => {
                 }`}
                 onError={(e) => {
                   e.target.onerror = null;
-                  e.target.src = `/assets/products/${product.slug}.jpg`;
+                  e.target.src = getFallbackProductImageUrl(product);
                 }}
               />
               {isOutOfStock && (

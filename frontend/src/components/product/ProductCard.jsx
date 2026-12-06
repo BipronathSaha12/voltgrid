@@ -4,7 +4,7 @@ import { ShoppingBag, ArrowRight } from 'lucide-react';
 import StockBadge from './StockBadge';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import { getProductImageUrl } from '../../utils/url';
+import { getProductImageUrl, getFallbackProductImageUrl } from '../../utils/url';
 
 const ProductCard = ({ product }) => {
   const { addToCart } = useCart();
@@ -53,7 +53,7 @@ const ProductCard = ({ product }) => {
           }`}
           onError={(e) => {
             e.target.onerror = null;
-            e.target.src = `/assets/products/${product.slug}.jpg`;
+            e.target.src = getFallbackProductImageUrl(product);
           }}
         />
         {isOutOfStock && (

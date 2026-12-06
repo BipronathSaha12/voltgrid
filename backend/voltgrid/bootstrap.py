@@ -1,5 +1,4 @@
 import logging
-import os
 import sys
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -14,13 +13,11 @@ _BOOTSTRAP_ADVISORY_LOCK_ID = 884210
 def ensure_initial_store_seeded(product_count=None):
     """
     Ensures freshly provisioned databases (such as Neon on Render Free Tier)
-    have the initial catalog and seeded demo/admin accounts without duplicating rows.
-    Protected by a PostgreSQL session advisory lock for multi-worker safety.
+    have the initial catalog, placeholder media files, and demo/admin accounts
+    without duplicating rows. Protected by a PostgreSQL session advisory lock
+    for multi-worker safety.
     """
     if 'test' in sys.argv:
-        return False
-
-    if not getattr(settings, 'AUTO_SEED_EMPTY_DB', True):
         return False
 
     from catalog.models import Product
@@ -34,6 +31,15 @@ def ensure_initial_store_seeded(product_count=None):
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_lock(%s);", [_BOOTSTRAP_ADVISORY_LOCK_ID])
                 lock_acquired = True
+
+        if getattr(settings, 'SERVE_MEDIA_FILES', False):
+            from catalog.management.commands.seed_store import ensure_placeholder_images
+            generated, _ = ensure_placeholder_images()
+            if generated:
+                logger.info(f"Generated {generated} placeholder product image(s) in MEDIA_ROOT.")
+
+        if not getattr(settings, 'AUTO_SEED_EMPTY_DB', True):
+            return False
 
         has_products = Product.objects.exists()
         has_demo_customer = User.objects.filter(username='customer', is_active=True).exists()
