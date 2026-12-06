@@ -49,4 +49,4 @@ VoltGrid incorporates defensive controls across configuration, authentication, a
 - `DEBUG` defaults to `False`.
 - `voltgrid/test_settings.py` isolates an explicit test-only key for automated tests.
 - `backend/.env.example` and `frontend/.env.example` contain safe non-functional placeholders only.
-- `.gitignore` excludes `.env`, `.env.*`, `*.sqlite3`, and `media/` / `backend/media/` binary assets.
+- `.gitignore` excludes `.env`, `.env.*`, and `*.sqlite3`.

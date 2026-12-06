@@ -60,7 +60,7 @@ cd frontend && npm install && npm run dev
 > **Important:** `SECRET_KEY` is required by `voltgrid/settings.py` (missing or empty `SECRET_KEY` raises `ImproperlyConfigured`), and `DEBUG` defaults to `False`. Replace `SECRET_KEY` in `backend/.env` with a strong random value for any non-local environment.
 
 ### Default Seeded Accounts & Data
-`python manage.py seed_products` (or `seed_store`) seeds **20 realistic hardware products** across 5 categories, generates lightweight Pillow JPEG placeholders locally in `backend/media/products/` (ignored by Git) when missing, and creates:
+`python manage.py seed_products` (or `seed_store`) seeds **20 realistic hardware products** across 5 categories, verifies/generates product images in `backend/media/products/` when missing, and creates:
 - **Admin (`/admin/`):** `admin` / `AdminPass123!`
 - **Customer:** `customer` / `CustomerPass123!`
 
